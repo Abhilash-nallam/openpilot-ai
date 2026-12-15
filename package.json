@@ -9,8 +9,8 @@
   },
   "scripts": {
     "build": "pnpm --filter @openpilot/api build",
-    "check-types": "pnpm --filter @openpilot/core check-types && pnpm --filter @openpilot/database check-types && pnpm --filter @openpilot/api check-types",
-    "test": "pnpm --filter @openpilot/core test && pnpm --filter @openpilot/api test",
+    "check-types": "pnpm --filter @openpilot/core check-types && pnpm --filter @openpilot/database check-types && pnpm --filter @openpilot/llm-providers check-types && pnpm --filter @openpilot/ai-engine check-types && pnpm --filter @openpilot/api check-types",
+    "test": "pnpm --filter @openpilot/core test && pnpm --filter @openpilot/llm-providers test && pnpm --filter @openpilot/ai-engine test && pnpm --filter @openpilot/api test",
     "validate:migrations": "node scripts/validate-migrations.mjs",
     "lint": "pnpm exec prettier --check ."
   },

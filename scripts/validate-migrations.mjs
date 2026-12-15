@@ -34,6 +34,11 @@ for (const requiredTable of [
   "workflow_execution_events",
   "workflow_run_actors",
   "webhook_events",
+  "email_verification_tokens",
+  "workspace_invitations",
+  "api_keys",
+  "auth_rate_limits",
+  "audit_events",
 ]) {
   if (!tables.includes(requiredTable)) {
     throw new Error(`Migration is missing required table: ${requiredTable}`);

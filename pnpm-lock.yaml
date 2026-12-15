@@ -37,6 +37,9 @@ importers:
       hono:
         specifier: ^4.7.7
         version: 4.13.27
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
     devDependencies:
       "@cloudflare/workers-types":
         specifier: ^4.20250417.0
@@ -1813,6 +1816,12 @@ packages:
         integrity: sha512-rLfVLB4FgQneDr0dv1oddCVZmKjcJ6yX6mS4pU82Mq/Dt9a3cLZQ62pDBL4AUO+uVrCvtWz3ZFUL2HFAFJ/BXQ==,
       }
 
+  zod@3.25.76:
+    resolution:
+      {
+        integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==,
+      }
+
   zod@4.6.6:
     resolution:
       {
@@ -2804,5 +2813,7 @@ snapshots:
       "@speed-highlight/core": 1.2.24
       cookie: 1.1.1
       youch-core: 0.3.3
+
+  zod@3.25.76: {}
 
   zod@4.6.6: {}

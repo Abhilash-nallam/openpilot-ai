@@ -1,12 +1,10 @@
 # OpenPilot AI
 
-OpenPilot AI is an open-source, Cloudflare-first foundation for multi-channel AI
-automation. It is being implemented in milestones; this release contains the
-TypeScript workspace, Cloudflare Worker health endpoints, initial D1 schema,
-and CI/deployment scaffolding. It also includes deterministic intent parsing,
-validated action plans, provider fallback, and Gemini, Workers AI, and
-OpenAI-compatible LLM adapters. Authentication, messaging integrations,
-persisted provider settings, and the dashboard are not implemented yet.
+OpenPilot AI is a Cloudflare-first foundation for tenant-scoped AI automation.
+It includes deterministic AI planning, validated native plugins, a D1-backed
+durable workflow engine, Queue/outbox execution, authentication, workspaces,
+invitations, API keys, audit events, and Cloudflare Workers deployment
+scaffolding.
 
 ## Requirements
 
@@ -14,18 +12,11 @@ persisted provider settings, and the dashboard are not implemented yet.
 - pnpm 10.12.1
 - (Optional) Cloudflare account and Wrangler authentication for remote deploys
 
-## Local development
+## Validation
 
-```sh
-pnpm install
-pnpm validate:migrations
-pnpm test
-pnpm check-types
-pnpm build
-pnpm --filter @openpilot/api dev
-```
-
-`GET /health` checks Worker liveness without external services. `GET /ready`
+GitHub Actions validates formatting, types, unit/integration tests, migrations,
+Worker build, dependencies, and CodeQL/secrets scanning on pushes and pull
+requests. `GET /health` checks Worker liveness without external services. `GET /ready`
 also checks D1 and returns `503` until a working `DB` binding is configured.
 The development server uses Wrangler's local D1 emulator.
 
@@ -54,20 +45,15 @@ passed to plugin actions, but external side effects are only deduplicated if
 the integration honors those keys; exactly-once external execution cannot be
 guaranteed across Worker restarts.
 
-Before local Worker development or deployment, create a D1 database and update
-`database_id` in `wrangler.jsonc` with the ID returned by Cloudflare. Apply the
-schema with `pnpm exec wrangler d1 migrations apply openpilot-ai --local`.
-Before a remote deploy, create Cloudflare Queues named
-`openpilot-ai-workflows` and `openpilot-ai-workflows-dlq`. Wrangler's local
-development runtime uses the configured queue bindings.
-Queue and Cron bindings are declared in `wrangler.jsonc`.
+Queue and Cron bindings are declared in `wrangler.jsonc`. Feature branch
+validation does not deploy or migrate production.
 
-## Deployment
+## Deployment and operations
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). The deployment workflow is manually
-triggered on `main`; production deployment requires explicit Cloudflare GitHub
-secrets and verifies the configured API health URL. No deployment has been
-run from this repository.
+See [DEPLOYMENT.md](DEPLOYMENT.md). The production deployment workflow is
+explicitly manual and restricted to `main`; it requires protected environment
+approval and Cloudflare GitHub secrets. Production migrations and deployment
+remain disabled until the authorized operator runs that workflow.
 
 ## License
 

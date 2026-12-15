@@ -1,52 +1,69 @@
-# Deployment
+# Deployment, migrations, and Cloudflare setup
+
+No production migration or deployment is performed by feature branch pushes.
+The repository's only deployment workflow is manually triggered through GitHub
+Actions and is restricted to `main` plus the protected `production`
+environment.
 
 ## Cloudflare resources
 
-1. Install dependencies with `pnpm install`.
-2. Authenticate Wrangler using `pnpm exec wrangler login`.
-3. Create a D1 database: `pnpm exec wrangler d1 create openpilot-ai`.
-4. Put the generated database ID in `wrangler.jsonc` as `database_id`.
-5. For a remote deployment, create the Queues in the intended Cloudflare
-   account (local Wrangler queue emulation uses the configured bindings):
-   `pnpm exec wrangler queues create openpilot-ai-workflows`
-   and `pnpm exec wrangler queues create openpilot-ai-workflows-dlq`.
-6. Apply D1 migrations locally for development:
-   `pnpm exec wrangler d1 migrations apply openpilot-ai --local`.
-   For a provisioned deployment, use `--remote` instead.
-7. Deploy manually with `pnpm exec wrangler deploy`.
+Provision a separate D1 database and queue pair for each environment:
 
-Do not run the remote migration or deploy commands until the intended Cloudflare
-account and environment are confirmed.
+- D1 binding: `DB`, database name `openpilot-ai`
+- Queue producer/consumer: `openpilot-ai-workflows`
+- Dead-letter queue: `openpilot-ai-workflows-dlq`
+- Cron Trigger: every minute
 
-## GitHub Actions
+Never commit database IDs or credentials. `wrangler.jsonc` is a build template;
+the deployment workflow generates its deployment configuration from GitHub
+secrets.
 
-Configure these repository secrets:
+## Required GitHub secrets
 
-- `CLOUDFLARE_API_TOKEN`: scoped to Worker, D1, and Queues permissions needed
-  for deploying the configured producer and consumer bindings.
-- `CLOUDFLARE_ACCOUNT_ID`: target account.
-- `CLOUDFLARE_DATABASE_ID`: the D1 database UUID for the production environment.
+Configure repository or production-environment secrets:
 
-Set the `API_BASE_URL` variable in the `production` GitHub environment to the
-deployed Worker URL. The deployment workflow is manual-only and rejects runs
-unless the selected branch is `main`. It waits for the reusable CI workflow,
-applies remote migrations, deploys the Worker, and checks `/health`; feature
-pushes and pull requests cannot trigger production deployment.
+- `CLOUDFLARE_API_TOKEN` — least-privilege token for the target account,
+  Worker, D1 migrations, and configured queues.
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_DATABASE_ID`
 
-The Worker consumes `openpilot-ai-workflows` with one message per batch and up
-to five Cloudflare-managed retries. Exhausted messages are routed to
-`openpilot-ai-workflows-dlq`, where the run is marked failed. A one-minute Cron
-Trigger dispatches persisted D1 outbox entries that could not be published
-immediately.
+Configure the `production` environment variable `API_BASE_URL` for the health
+check. Protect the environment with required reviewer approval and prevent
+branch rules from exposing feature branches to production.
 
-The Cloudflare account ID is supplied by the workflow environment. D1's
-database ID is a deployment resource identifier, not a credential, and must
-match the database created for that environment. Keep development and
-production databases separate.
+## Migrations
 
-## Personal and shared modes
+Sequential migrations live in `migrations/`. Existing migrations must never be
+edited. Add the next numbered migration for schema changes and extend
+`scripts/validate-migrations.mjs` with required-table or cross-tenant checks.
+The explicit deployment workflow applies migrations automatically, but only
+after CI and production-environment authorization.
 
-Neither deployment mode is feature-complete yet. The initial Worker and schema
-are suitable foundations; authentication, tenant-aware request context,
-provider configuration, and per-environment resource provisioning must be
-implemented before exposing the service to users.
+## Authentication variables
+
+Set in the Cloudflare environment through the deployment process or
+configuration, never in source:
+
+- `CORS_ALLOWED_ORIGINS` — comma-separated exact origins
+- `COOKIE_DOMAIN` — optional exact cookie domain
+- `SESSION_TTL_SECONDS`
+- `LOGIN_MAX_ATTEMPTS`
+- `RATE_LIMIT_WINDOW_SECONDS`
+- `REQUIRE_EMAIL_VERIFICATION`
+- `EMAIL_VERIFICATION_PROVIDER` — adapter name only
+- provider credentials — provider-owned secret names, never logged
+
+## Email providers
+
+No email provider is configured by default. Registration does not send or claim
+to send verification mail unless a provider adapter is implemented and
+configured. Provider credentials and webhook signing secrets must remain in
+GitHub/Cloudflare secrets.
+
+## Security model
+
+The Worker uses tenant membership authorization, role checks, opaque sessions,
+hashed API keys, Secure HttpOnly cookies, CSRF validation, origin/CORS
+allowlists, rate limiting, audit events, correlation IDs, redacted structured
+logs, and security headers. External side effects remain at-most-once without
+provider idempotency; Queue delivery is at-least-once.

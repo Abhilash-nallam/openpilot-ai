@@ -7,16 +7,65 @@ import {
 import { Hono } from "hono";
 import { createWorkflowQueueHandler } from "./queue";
 import { pluginRegistry } from "./workflows";
+import { createAuthApi } from "./auth-api";
+import {
+  correlationId,
+  corsHeaders,
+  parseCookies,
+  securityHeaders,
+  validateOrigin,
+  type AuthEnv,
+} from "./auth";
 
 interface Env {
-  Bindings: {
+  Bindings: AuthEnv & {
     DB?: D1Database;
     WORKFLOW_QUEUE?: Queue<WorkflowJobMessage>;
   };
+  Variables: { requestId: string };
 }
 
 export const app = new Hono<Env>();
 const queueHandler = createWorkflowQueueHandler(pluginRegistry);
+const authApi = createAuthApi(queueHandler);
+
+app.use("*", async (context, next) => {
+  const request = context.req.raw;
+  const env = context.env ?? ({} as Env["Bindings"]);
+  const requestId = correlationId(request);
+  context.set("requestId", requestId);
+  if (!validateOrigin(request, env)) {
+    return context.json({ error: "origin_not_allowed" }, 403);
+  }
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+    const cookies = parseCookies(request.headers.get("Cookie"));
+    const hasSession = cookies.has("openpilot_session");
+    const hasBearer = request.headers
+      .get("Authorization")
+      ?.startsWith("Bearer ");
+    if (hasSession && !hasBearer) {
+      const csrfCookie = cookies.get("openpilot_csrf");
+      const csrfHeader = request.headers.get("X-CSRF-Token");
+      if (!csrfCookie || !csrfHeader || csrfCookie !== csrfHeader) {
+        return context.json({ error: "csrf_validation_failed" }, 403);
+      }
+    }
+  }
+  await next();
+  const cors = corsHeaders(request, env);
+  const headers = new Headers(context.res.headers);
+  for (const [name, value] of Object.entries(cors)) headers.set(name, value);
+  headers.set("X-Correlation-ID", requestId);
+  context.res = securityHeaders(
+    new Response(context.res.body, {
+      status: context.res.status,
+      statusText: context.res.statusText,
+      headers,
+    }),
+  );
+});
+
+app.route("/", authApi);
 
 app.get("/health", (context) => context.json(healthResponse));
 

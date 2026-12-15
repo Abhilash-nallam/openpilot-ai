@@ -1,0 +1,23 @@
+{
+  "name": "openpilot-ai",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "build": "pnpm --filter @openpilot/api build",
+    "check-types": "pnpm --filter @openpilot/core check-types && pnpm --filter @openpilot/database check-types && pnpm --filter @openpilot/api check-types",
+    "test": "pnpm --filter @openpilot/core test && pnpm --filter @openpilot/api test",
+    "validate:migrations": "node scripts/validate-migrations.mjs",
+    "lint": "pnpm exec prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3",
+    "wrangler": "^4.14.4"
+  }
+}

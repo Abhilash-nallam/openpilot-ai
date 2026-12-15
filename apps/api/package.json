@@ -10,8 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@openpilot/automation-engine": "workspace:*",
     "@openpilot/core": "workspace:*",
     "@openpilot/database": "workspace:*",
+    "@openpilot/plugin-sdk": "workspace:*",
     "hono": "^4.7.7"
   },
   "devDependencies": {

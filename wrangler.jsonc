@@ -15,4 +15,32 @@
       "migrations_dir": "migrations",
     },
   ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "WORKFLOW_QUEUE",
+        "queue": "openpilot-ai-workflows",
+      },
+    ],
+    "consumers": [
+      {
+        "queue": "openpilot-ai-workflows",
+        "max_batch_size": 1,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "retry_delay": 10,
+        "visibility_timeout_ms": 180000,
+        "dead_letter_queue": "openpilot-ai-workflows-dlq",
+      },
+      {
+        "queue": "openpilot-ai-workflows-dlq",
+        "max_batch_size": 10,
+        "max_retries": 10,
+        "retry_delay": 30,
+      },
+    ],
+  },
+  "triggers": {
+    "crons": ["* * * * *"],
+  },
 }

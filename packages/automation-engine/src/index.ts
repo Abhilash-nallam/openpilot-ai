@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  executeNativeAction,
   PluginRegistry,
   type ActionExecutionContext,
   type NativeAction,
@@ -325,6 +326,7 @@ export class WorkflowExecutor {
           step.input,
           run.actor,
           run.abortController.signal,
+          `${run.tenantId}:${run.id}:${step.id}`,
         );
         if (run.abortController.signal.aborted) {
           run.status = "CANCELLED";
@@ -391,78 +393,16 @@ async function executeAction(
   input: unknown,
   actor: WorkflowActor,
   signal: AbortSignal,
+  idempotencyKey: string,
 ): Promise<unknown> {
-  const parsedInput = action.inputSchema.parse(input);
   const context: ActionExecutionContext = {
     tenantId: actor.tenantId,
     userId: actor.userId,
     requestId: actor.requestId,
+    idempotencyKey,
     signal,
   };
-  const output = await action.execute(parsedInput, context);
-  return sanitizeOutput(action.outputSchema.parse(output));
-}
-
-function sanitizeOutput(value: unknown): unknown {
-  const state = { seen: new WeakSet<object>(), nodes: 0 };
-  return sanitizeOutputValue(value, state, 0);
-}
-
-function sanitizeOutputValue(
-  value: unknown,
-  state: { seen: WeakSet<object>; nodes: number },
-  depth: number,
-): unknown {
-  state.nodes += 1;
-  if (state.nodes > 10_000 || depth > 16) {
-    throw new Error("Action output exceeds supported limits.");
-  }
-  if (
-    value === null ||
-    typeof value === "boolean" ||
-    (typeof value === "number" && Number.isFinite(value))
-  ) {
-    return value;
-  }
-  if (typeof value === "string") {
-    if (value.length > 100_000) {
-      throw new Error("Action output exceeds supported limits.");
-    }
-    return value;
-  }
-  if (Array.isArray(value)) {
-    if (state.seen.has(value)) {
-      throw new Error("Action output contains a circular reference.");
-    }
-    state.seen.add(value);
-    const result = value.map((item) =>
-      sanitizeOutputValue(item, state, depth + 1),
-    );
-    state.seen.delete(value);
-    return result;
-  }
-  if (typeof value !== "object" || value === null) {
-    throw new Error("Action output must contain JSON-compatible values.");
-  }
-  if (state.seen.has(value)) {
-    throw new Error("Action output contains a circular reference.");
-  }
-
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new Error("Action output must contain plain objects.");
-  }
-
-  state.seen.add(value);
-  const sanitized: Record<string, unknown> = {};
-  for (const [key, nestedValue] of Object.entries(value)) {
-    sanitized[key] =
-      /token|secret|password|authorization|api[_-]?key|credential/i.test(key)
-        ? "[REDACTED]"
-        : sanitizeOutputValue(nestedValue, state, depth + 1);
-  }
-  state.seen.delete(value);
-  return sanitized;
+  return executeNativeAction(action, input, context);
 }
 
 function conditionMatches(

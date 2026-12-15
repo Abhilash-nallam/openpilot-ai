@@ -29,6 +29,10 @@ for (const requiredTable of [
   "users",
   "tenants",
   "workflow_runs",
+  "workflow_steps",
+  "workflow_queue_jobs",
+  "workflow_execution_events",
+  "workflow_run_actors",
   "webhook_events",
 ]) {
   if (!tables.includes(requiredTable)) {
@@ -72,6 +76,46 @@ if (!crossTenantMessageRejected) {
   throw new Error(
     "Database schema allows a message to reference another tenant's conversation.",
   );
+}
+
+database.exec(`
+  INSERT INTO workflows (id, tenant_id, owner_user_id, name, definition_json)
+    VALUES ('workflow-a', 'tenant-a', 'user-a', 'Workflow A', '{"version":1,"steps":[]}');
+  INSERT INTO workflow_runs (id, tenant_id, workflow_id, status, idempotency_key)
+    VALUES ('run-a', 'tenant-a', 'workflow-a', 'PENDING', 'run-a');
+  INSERT INTO workflow_run_actors (tenant_id, workflow_run_id, user_id)
+    VALUES ('tenant-a', 'run-a', 'user-a');
+`);
+
+for (const [label, statement] of [
+  [
+    "workflow run actor",
+    "INSERT INTO workflow_run_actors (tenant_id, workflow_run_id, user_id) VALUES ('tenant-b', 'run-a', 'user-a')",
+  ],
+  [
+    "workflow queue job",
+    "INSERT INTO workflow_queue_jobs (id, tenant_id, workflow_run_id, step_index, job_type, idempotency_key, status, available_at) VALUES ('job-b', 'tenant-b', 'run-a', 0, 'execute', 'job-b', 'PENDING', '2000-01-01T00:00:00.000Z')",
+  ],
+  [
+    "workflow execution event",
+    "INSERT INTO workflow_execution_events (id, tenant_id, workflow_run_id, event_type, details_json) VALUES ('event-b', 'tenant-b', 'run-a', 'TEST', '{}')",
+  ],
+]) {
+  let rejected = false;
+  try {
+    database.exec(statement);
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !error.message.includes("FOREIGN KEY constraint failed")
+    ) {
+      throw error;
+    }
+    rejected = true;
+  }
+  if (!rejected) {
+    throw new Error(`Database schema allows a cross-tenant ${label}.`);
+  }
 }
 
 database.close();

@@ -8,6 +8,7 @@ export interface ActionExecutionContext {
   readonly tenantId: string;
   readonly userId: string;
   readonly requestId: string;
+  readonly idempotencyKey: string;
   readonly signal: AbortSignal;
 }
 
@@ -111,4 +112,76 @@ export class PluginRegistry {
 
 export function actionKey(pluginId: string, actionId: string): string {
   return `${pluginId}.${actionId}`;
+}
+
+export async function executeNativeAction(
+  action: NativeAction,
+  input: unknown,
+  context: ActionExecutionContext,
+): Promise<unknown> {
+  const parsedInput = action.inputSchema.parse(input);
+  const output = await action.execute(parsedInput, context);
+  return sanitizeOutput(action.outputSchema.parse(output));
+}
+
+function sanitizeOutput(value: unknown): unknown {
+  const state = { seen: new WeakSet<object>(), nodes: 0 };
+  return sanitizeOutputValue(value, state, 0);
+}
+
+function sanitizeOutputValue(
+  value: unknown,
+  state: { seen: WeakSet<object>; nodes: number },
+  depth: number,
+): unknown {
+  state.nodes += 1;
+  if (state.nodes > 10_000 || depth > 16) {
+    throw new Error("Action output exceeds supported limits.");
+  }
+  if (
+    value === null ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+  ) {
+    return value;
+  }
+  if (typeof value === "string") {
+    if (value.length > 100_000) {
+      throw new Error("Action output exceeds supported limits.");
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    if (state.seen.has(value)) {
+      throw new Error("Action output contains a circular reference.");
+    }
+    state.seen.add(value);
+    const result = value.map((item) =>
+      sanitizeOutputValue(item, state, depth + 1),
+    );
+    state.seen.delete(value);
+    return result;
+  }
+  if (typeof value !== "object" || value === null) {
+    throw new Error("Action output must contain JSON-compatible values.");
+  }
+  if (state.seen.has(value)) {
+    throw new Error("Action output contains a circular reference.");
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new Error("Action output must contain plain objects.");
+  }
+
+  state.seen.add(value);
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, nestedValue] of Object.entries(value)) {
+    sanitized[key] =
+      /token|secret|password|authorization|api[_-]?key|credential/i.test(key)
+        ? "[REDACTED]"
+        : sanitizeOutputValue(nestedValue, state, depth + 1);
+  }
+  state.seen.delete(value);
+  return sanitized;
 }

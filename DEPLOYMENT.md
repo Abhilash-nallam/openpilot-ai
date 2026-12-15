@@ -6,9 +6,14 @@
 2. Authenticate Wrangler using `pnpm exec wrangler login`.
 3. Create a D1 database: `pnpm exec wrangler d1 create openpilot-ai`.
 4. Put the generated database ID in `wrangler.jsonc` as `database_id`.
-5. Apply migrations locally for development or remotely for a provisioned deployment:
-   `pnpm exec wrangler d1 migrations apply openpilot-ai --remote`.
-6. Deploy with `pnpm exec wrangler deploy`.
+5. For a remote deployment, create the Queues in the intended Cloudflare
+   account (local Wrangler queue emulation uses the configured bindings):
+   `pnpm exec wrangler queues create openpilot-ai-workflows`
+   and `pnpm exec wrangler queues create openpilot-ai-workflows-dlq`.
+6. Apply D1 migrations locally for development:
+   `pnpm exec wrangler d1 migrations apply openpilot-ai --local`.
+   For a provisioned deployment, use `--remote` instead.
+7. Deploy manually with `pnpm exec wrangler deploy`.
 
 Do not run the remote migration or deploy commands until the intended Cloudflare
 account and environment are confirmed.
@@ -17,14 +22,22 @@ account and environment are confirmed.
 
 Configure these repository secrets:
 
-- `CLOUDFLARE_API_TOKEN`: scoped to the required Worker and D1 permissions.
+- `CLOUDFLARE_API_TOKEN`: scoped to Worker, D1, and Queues permissions needed
+  for deploying the configured producer and consumer bindings.
 - `CLOUDFLARE_ACCOUNT_ID`: target account.
 - `CLOUDFLARE_DATABASE_ID`: the D1 database UUID for the production environment.
 
 Set the `API_BASE_URL` variable in the `production` GitHub environment to the
-deployed Worker URL. The deploy workflow only publishes `main`, waits for the
-reusable CI workflow, applies remote migrations, and checks `/health`. Feature
-branches and pull requests do not deploy.
+deployed Worker URL. The deployment workflow is manual-only and rejects runs
+unless the selected branch is `main`. It waits for the reusable CI workflow,
+applies remote migrations, deploys the Worker, and checks `/health`; feature
+pushes and pull requests cannot trigger production deployment.
+
+The Worker consumes `openpilot-ai-workflows` with one message per batch and up
+to five Cloudflare-managed retries. Exhausted messages are routed to
+`openpilot-ai-workflows-dlq`, where the run is marked failed. A one-minute Cron
+Trigger dispatches persisted D1 outbox entries that could not be published
+immediately.
 
 The Cloudflare account ID is supplied by the workflow environment. D1's
 database ID is a deployment resource identifier, not a credential, and must

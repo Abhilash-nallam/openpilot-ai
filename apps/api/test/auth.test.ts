@@ -79,4 +79,19 @@ describe("API security", () => {
     );
     expect(response.status).toBe(403);
   });
+
+  it("does not let a bearer header bypass CSRF for a session cookie", async () => {
+    const response = await app.request(
+      "/auth/logout",
+      {
+        method: "POST",
+        headers: {
+          Cookie: "openpilot_session=opaque",
+          Authorization: "Bearer op_api_key",
+        },
+      },
+      {},
+    );
+    expect(response.status).toBe(403);
+  });
 });

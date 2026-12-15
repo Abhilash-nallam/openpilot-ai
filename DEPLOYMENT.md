@@ -50,15 +50,24 @@ configuration, never in source:
 - `LOGIN_MAX_ATTEMPTS`
 - `RATE_LIMIT_WINDOW_SECONDS`
 - `REQUIRE_EMAIL_VERIFICATION`
-- `EMAIL_VERIFICATION_PROVIDER` — adapter name only
-- provider credentials — provider-owned secret names, never logged
+- `EMAIL_PROVIDER=webhook` — select the generic HTTP webhook adapter
+- `EMAIL_PROVIDER_WEBHOOK_URL` — HTTPS delivery endpoint
+- `APP_BASE_URL` — public application URL used to form verification/invitation links
+- `EMAIL_PROVIDER_WEBHOOK_SECRET` — Cloudflare secret used as the webhook bearer credential
+- `EMAIL_VERIFICATION_PROVIDER` — legacy alias for `EMAIL_PROVIDER`
 
 ## Email providers
 
-No email provider is configured by default. Registration does not send or claim
-to send verification mail unless a provider adapter is implemented and
-configured. Provider credentials and webhook signing secrets must remain in
-GitHub/Cloudflare secrets.
+No email provider is configured by default. With no supported adapter and
+complete configuration, registration and invitation creation return and audit
+`provider_status=not_configured`; they never claim an email was sent. The
+webhook adapter sends the recipient, action URL, and single-use token to the
+configured endpoint. A 2xx response means provider-accepted, not delivered.
+Provider failures are audited without tokens or credentials. Store the webhook
+credential only as a Cloudflare secret or GitHub Actions secret; never in
+source, public configuration, or logs. Configure `APP_BASE_URL` to a trusted
+application that posts verification tokens to `/auth/verify-email` and
+invitation tokens to `/workspaces/invitations/accept`.
 
 ## Security model
 

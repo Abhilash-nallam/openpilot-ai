@@ -8,17 +8,33 @@ export type AuthActor = {
   scopes: readonly string[];
 };
 
+export const API_KEY_SCOPES = [
+  "workflow:read",
+  "workflow:execute",
+  "workflow:approve",
+  "api-key:manage",
+] as const;
+
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
+
 export interface AuthEnv {
   readonly DB?: D1Database;
   readonly SESSION_TTL_SECONDS?: string;
   readonly RATE_LIMIT_WINDOW_SECONDS?: string;
   readonly LOGIN_MAX_ATTEMPTS?: string;
   readonly REQUIRE_EMAIL_VERIFICATION?: string;
+  readonly EMAIL_PROVIDER?: string;
   readonly EMAIL_VERIFICATION_PROVIDER?: string;
+  readonly EMAIL_PROVIDER_WEBHOOK_URL?: string;
+  readonly APP_BASE_URL?: string;
   readonly CORS_ALLOWED_ORIGINS?: string;
   readonly COOKIE_DOMAIN?: string;
   readonly ENVIRONMENT?: string;
   readonly EMAIL_PROVIDER_WEBHOOK_SECRET?: string;
+}
+
+export function hasApiKeyScope(actor: AuthActor, scope: ApiKeyScope): boolean {
+  return actor.actorType !== "api_key" || actor.scopes.includes(scope);
 }
 
 export const EmailSchema = z.string().trim().toLowerCase().email().max(254);

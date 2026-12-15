@@ -37,8 +37,10 @@ approval pauses. The automation package now includes a D1-backed execution
 service and Queue consumer with a D1 outbox, lease recovery, retry tracking,
 approval resumption, cancellation, and execution events. The older in-memory
 executor remains available for compatibility and tests. The API does not yet
-provide authenticated workflow endpoints or register built-in integration
-plugins, so users cannot submit workflows through the dashboard.
+register built-in integration plugins. Authenticated, tenant-scoped workflow
+endpoints are available for creating, reading, executing, cancelling, and
+approving workflow runs; clients need the appropriate user role or API-key
+scope. See [the API guide](docs/api.md).
 
 Queue-backed handlers use at-least-once delivery. Stable idempotency keys are
 passed to plugin actions, but external side effects are only deduplicated if

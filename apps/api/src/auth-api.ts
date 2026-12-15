@@ -13,7 +13,10 @@ import {
   csrfCookie,
   clearSessionCookie,
   clearCsrfCookie,
+  API_KEY_SCOPES,
+  hasApiKeyScope,
   type AuthActor,
+  type ApiKeyScope,
   type AuthEnv,
 } from "./auth";
 import {
@@ -79,7 +82,12 @@ export function createAuthApi(queue: unknown) {
       ).bind(tenantId, userId),
     ]);
 
-    await startVerification(context.env, userId, email.data);
+    const providerStatus = await startVerification(
+      context.env,
+      userId,
+      email.data,
+      tenantId,
+    );
     await audit(context.env, {
       tenantId,
       userId,
@@ -94,6 +102,7 @@ export function createAuthApi(queue: unknown) {
       {
         user: { id: userId, email: email.data, displayName },
         tenant: { id: tenantId, name: "Personal workspace" },
+        provider_status: providerStatus,
       },
       201,
     );
@@ -270,7 +279,7 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.get("/auth/me", async (context) => {
-    const actor = await resolveActor(context.req.raw, context.env);
+    const actor = await requireUserActor(context.req.raw, context.env);
     if (!actor) return context.json({ error: "unauthorized" }, 401);
     const user = await context.env.DB?.prepare(
       "SELECT id, email, display_name, email_verified FROM users WHERE id = ?",
@@ -294,7 +303,7 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.get("/workspaces", async (context) => {
-    const actor = await resolveActor(context.req.raw, context.env);
+    const actor = await requireUserActor(context.req.raw, context.env);
     if (!actor) return context.json({ error: "unauthorized" }, 401);
     const rows = await context.env.DB?.prepare(
       `SELECT t.id, t.name, tm.role
@@ -307,7 +316,7 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.post("/workspaces", async (context) => {
-    const actor = await resolveActor(context.req.raw, context.env);
+    const actor = await requireUserActor(context.req.raw, context.env);
     if (!actor) return context.json({ error: "unauthorized" }, 401);
     const body = await safeJson(context.req.raw);
     const name =
@@ -339,7 +348,7 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.post("/workspaces/:tenantId/invitations", async (context) => {
-    const actor = await requireTenantActor(
+    const actor = await requireTenantUserActor(
       context.req.raw,
       context.env,
       context.req.param("tenantId"),
@@ -374,6 +383,15 @@ export function createAuthApi(queue: unknown) {
         expires.toISOString(),
       )
       .run();
+    const providerStatus = await deliverEmailNotification(context.env, {
+      event: "workspace.invitation",
+      recipient: email.data,
+      token: secret,
+      actionPath: "/accept-invitation",
+      expiresAt: expires.toISOString(),
+      userId: actor.userId,
+      tenantId: actor.tenantId,
+    });
     await audit(context.env, {
       tenantId: actor.tenantId,
       userId: actor.userId,
@@ -392,6 +410,7 @@ export function createAuthApi(queue: unknown) {
           role,
           expiresAt: expires.toISOString(),
           activationRequired: true,
+          provider_status: providerStatus,
         },
       },
       201,
@@ -401,7 +420,7 @@ export function createAuthApi(queue: unknown) {
   app.post(
     "/workspaces/:tenantId/invitations/:invitationId/revoke",
     async (context) => {
-      const actor = await requireTenantActor(
+      const actor = await requireTenantUserActor(
         context.req.raw,
         context.env,
         context.req.param("tenantId"),
@@ -431,8 +450,8 @@ export function createAuthApi(queue: unknown) {
   );
 
   app.post("/workspaces/invitations/accept", async (context) => {
-    const actor = await resolveActor(context.req.raw, context.env);
-    if (!actor) return context.json({ error: "unauthorized" }, 401);
+    const userId = await resolveSessionUserId(context.req.raw, context.env);
+    if (!userId) return context.json({ error: "unauthorized" }, 401);
     const body = await safeJson(context.req.raw);
     if (typeof body.token !== "string" || body.token.length > 256) {
       return context.json({ error: "invalid_invitation" }, 400);
@@ -456,7 +475,7 @@ export function createAuthApi(queue: unknown) {
     const user = await context.env.DB?.prepare(
       "SELECT email FROM users WHERE id = ?",
     )
-      .bind(actor.userId)
+      .bind(userId)
       .first<{ email: string }>();
     if (
       !user ||
@@ -467,15 +486,15 @@ export function createAuthApi(queue: unknown) {
     await context.env.DB?.batch([
       context.env.DB.prepare(
         "INSERT INTO tenant_members (tenant_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET role = excluded.role",
-      ).bind(invitation.tenant_id, actor.userId, invitation.role),
+      ).bind(invitation.tenant_id, userId, invitation.role),
       context.env.DB.prepare(
         "UPDATE workspace_invitations SET accepted_at = ? WHERE id = ?",
       ).bind(now, invitation.id),
     ]);
     await audit(context.env, {
       tenantId: invitation.tenant_id,
-      userId: actor.userId,
-      actorType: actor.actorType,
+      userId,
+      actorType: "user",
       action: "workspace.invitation.accept",
       resourceType: "invitation",
       resourceId: invitation.id,
@@ -486,7 +505,7 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.post("/workspaces/:tenantId/members/:userId/role", async (context) => {
-    const actor = await requireTenantActor(
+    const actor = await requireTenantUserActor(
       context.req.raw,
       context.env,
       context.req.param("tenantId"),
@@ -519,30 +538,31 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.post("/api-keys", async (context) => {
-    const actor = await resolveActor(context.req.raw, context.env);
-    if (!actor) return context.json({ error: "unauthorized" }, 401);
-    if (!["owner", "admin"].includes(actor.role))
-      return context.json({ error: "forbidden" }, 403);
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      requestedTenant(context.req.raw),
+      ["owner", "admin"],
+      "api-key:manage",
+    );
+    if (!actor) return context.json({ error: "forbidden" }, 403);
     const body = await safeJson(context.req.raw);
     const name =
       typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
-    const allowedScopes = [
-      "workflow:read",
-      "workflow:execute",
-      "workflow:approve",
-      "api-key:manage",
-    ];
-    const scopes = Array.isArray(body.scopes)
-      ? [
-          ...new Set(
-            body.scopes.filter(
-              (scope: unknown) =>
-                typeof scope === "string" && allowedScopes.includes(scope),
-            ),
-          ),
-        ]
-      : [];
-    if (!name || scopes.length === 0)
+    const requestedScopes = Array.isArray(body.scopes) ? body.scopes : [];
+    const scopes = [...new Set(requestedScopes)];
+    if (
+      !name ||
+      scopes.length === 0 ||
+      requestedScopes.length !== scopes.length ||
+      scopes.some(
+        (scope: unknown) =>
+          typeof scope !== "string" ||
+          !API_KEY_SCOPES.includes(scope as (typeof API_KEY_SCOPES)[number]),
+      ) ||
+      (actor.actorType === "api_key" &&
+        scopes.some((scope) => !actor.scopes.includes(scope as string)))
+    )
       return context.json({ error: "invalid_api_key" }, 400);
     const secret = `op_${randomSecret(32)}`;
     const id = crypto.randomUUID();
@@ -585,10 +605,14 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.get("/api-keys", async (context) => {
-    const actor = await resolveActor(context.req.raw, context.env);
-    if (!actor) return context.json({ error: "unauthorized" }, 401);
-    if (!["owner", "admin"].includes(actor.role))
-      return context.json({ error: "forbidden" }, 403);
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      requestedTenant(context.req.raw),
+      ["owner", "admin"],
+      "api-key:manage",
+    );
+    if (!actor) return context.json({ error: "forbidden" }, 403);
     const rows = await context.env.DB?.prepare(
       `SELECT id, name, key_prefix, scopes, expires_at, revoked_at, last_used_at, created_at
        FROM api_keys WHERE tenant_id = ? ORDER BY created_at DESC`,
@@ -599,10 +623,13 @@ export function createAuthApi(queue: unknown) {
   });
 
   app.post("/api-keys/:keyId/revoke", async (context) => {
-    const actor = await resolveTenantKeyActor(context.req.raw, context.env, [
-      "owner",
-      "admin",
-    ]);
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      requestedTenant(context.req.raw),
+      ["owner", "admin"],
+      "api-key:manage",
+    );
     if (!actor) return context.json({ error: "forbidden" }, 403);
     const id = context.req.param("keyId");
     const result = await context.env.DB?.prepare(
@@ -632,6 +659,7 @@ export function createAuthApi(queue: unknown) {
       context.env,
       tenantId,
       ["owner", "admin", "member"],
+      "workflow:execute",
     );
     if (!actor) return context.json({ error: "forbidden" }, 403);
     const body = await safeJson(context.req.raw);
@@ -686,6 +714,26 @@ export function createAuthApi(queue: unknown) {
       .bind(actor.tenantId)
       .all();
     return context.json({ workflows: rows?.results ?? [] });
+  });
+
+  app.get("/workflows/approvals", async (context) => {
+    const tenantId = requestedTenant(context.req.raw);
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      tenantId,
+      ["owner", "admin"],
+      "workflow:approve",
+    );
+    if (!actor) return context.json({ error: "forbidden" }, 403);
+    const rows = await context.env.DB?.prepare(
+      `SELECT id, workflow_run_id, step_index, status, expires_at, decided_at, created_at
+       FROM pending_approvals WHERE tenant_id = ? AND status = 'pending'
+       ORDER BY created_at DESC`,
+    )
+      .bind(actor.tenantId)
+      .all();
+    return context.json({ approvals: rows?.results ?? [] });
   });
 
   app.get("/workflows/:workflowId", async (context) => {
@@ -804,6 +852,7 @@ export function createAuthApi(queue: unknown) {
       context.env,
       tenantId,
       ["owner", "admin", "member"],
+      "workflow:execute",
     );
     if (!actor) return context.json({ error: "forbidden" }, 403);
     try {
@@ -871,26 +920,6 @@ export function createAuthApi(queue: unknown) {
     } catch {
       return context.json({ error: "approval_not_found" }, 404);
     }
-  });
-
-  app.get("/workflows/approvals", async (context) => {
-    const tenantId = requestedTenant(context.req.raw);
-    const actor = await requireTenantActor(
-      context.req.raw,
-      context.env,
-      tenantId,
-      ["owner", "admin"],
-      "workflow:approve",
-    );
-    if (!actor) return context.json({ error: "forbidden" }, 403);
-    const rows = await context.env.DB?.prepare(
-      `SELECT id, workflow_run_id, step_index, status, expires_at, decided_at, created_at
-       FROM pending_approvals WHERE tenant_id = ? AND status = 'pending'
-       ORDER BY created_at DESC`,
-    )
-      .bind(actor.tenantId)
-      .all();
-    return context.json({ approvals: rows?.results ?? [] });
   });
 
   return app;
@@ -986,8 +1015,9 @@ async function startVerification(
   env: AuthEnv,
   userId: string,
   email: string,
-): Promise<void> {
-  if (!env.DB) return;
+  tenantId: string,
+): Promise<EmailProviderStatus> {
+  if (!env.DB) return "not_configured";
   const secret = randomSecret();
   const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
   await env.DB.prepare(
@@ -1002,16 +1032,139 @@ async function startVerification(
       expires.toISOString(),
     )
     .run();
-  if (env.EMAIL_VERIFICATION_PROVIDER) {
-    await audit(env, {
-      userId,
-      actorType: "system",
-      action: "email.verification.provider_requested",
-      resourceType: "email",
-      outcome: "success",
-      details: { provider: env.EMAIL_VERIFICATION_PROVIDER, email },
-    });
+  return deliverEmailNotification(env, {
+    event: "email.verification",
+    recipient: email,
+    token: secret,
+    actionPath: "/verify-email",
+    expiresAt: expires.toISOString(),
+    userId,
+    tenantId,
+  });
+}
+
+type EmailProviderStatus = "accepted" | "not_configured" | "failed";
+
+type EmailNotification = {
+  event: "email.verification" | "workspace.invitation";
+  recipient: string;
+  token: string;
+  actionPath: string;
+  expiresAt: string;
+  userId?: string;
+  tenantId?: string;
+};
+
+interface EmailProviderAdapter {
+  readonly name: string;
+  send(notification: EmailNotification): Promise<"accepted" | "failed">;
+}
+
+async function deliverEmailNotification(
+  env: AuthEnv,
+  input: EmailNotification,
+): Promise<EmailProviderStatus> {
+  const provider = env.EMAIL_PROVIDER ?? env.EMAIL_VERIFICATION_PROVIDER;
+  const adapter = createEmailProviderAdapter(env);
+  let status: EmailProviderStatus = "not_configured";
+  if (adapter) {
+    try {
+      status = await adapter.send(input);
+    } catch {
+      status = "failed";
+    }
   }
+  await audit(env, {
+    tenantId: input.tenantId,
+    userId: input.userId,
+    actorType: "system",
+    action: `${input.event}.provider_delivery`,
+    resourceType: "email",
+    outcome: status === "accepted" ? "success" : "failure",
+    details: {
+      provider: adapter?.name ?? provider ?? "none",
+      provider_status: status,
+      event: input.event,
+    },
+  });
+  return status;
+}
+
+function createEmailProviderAdapter(env: AuthEnv): EmailProviderAdapter | null {
+  const provider = env.EMAIL_PROVIDER ?? env.EMAIL_VERIFICATION_PROVIDER;
+  const webhookUrl = env.EMAIL_PROVIDER_WEBHOOK_URL;
+  const webhookSecret = env.EMAIL_PROVIDER_WEBHOOK_SECRET;
+  const appBaseUrl = env.APP_BASE_URL;
+  if (
+    provider !== "webhook" ||
+    !webhookUrl ||
+    !webhookSecret ||
+    !appBaseUrl ||
+    !isHttpsUrl(webhookUrl) ||
+    !isPublicAppUrl(appBaseUrl)
+  ) {
+    return null;
+  }
+  return {
+    name: "webhook",
+    async send(notification) {
+      const actionUrl = new URL(
+        notification.actionPath,
+        ensureTrailingSlash(appBaseUrl),
+      );
+      actionUrl.searchParams.set("token", notification.token);
+      const response = await fetch(webhookUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${webhookSecret}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          event: notification.event,
+          to: notification.recipient,
+          token: notification.token,
+          action_url: actionUrl.toString(),
+          expires_at: notification.expiresAt,
+        }),
+      });
+      return response.ok ? "accepted" : "failed";
+    },
+  };
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isPublicAppUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const hasSafeComponents =
+      !url.username && !url.password && !url.search && !url.hash;
+    return (
+      hasSafeComponents &&
+      (url.protocol === "https:" ||
+        (url.protocol === "http:" &&
+          ["localhost", "127.0.0.1"].includes(url.hostname)))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function ensureTrailingSlash(value: string): string {
+  return value.endsWith("/") ? value : `${value}/`;
 }
 
 async function resolveActor(
@@ -1065,6 +1218,7 @@ async function resolveActor(
     `SELECT k.id, k.user_id, k.scopes, tm.role
      FROM api_keys k
      JOIN tenant_members tm ON tm.tenant_id = k.tenant_id AND tm.user_id = k.user_id
+     JOIN users u ON u.id = k.user_id AND u.status = 'active'
      WHERE k.key_hash = ? AND k.tenant_id = ? AND k.revoked_at IS NULL
        AND (k.expires_at IS NULL OR k.expires_at > ?)`,
   )
@@ -1081,7 +1235,14 @@ async function resolveActor(
     .run();
   let scopes: string[] = [];
   try {
-    scopes = JSON.parse(row.scopes);
+    const storedScopes: unknown = JSON.parse(row.scopes);
+    scopes = Array.isArray(storedScopes)
+      ? storedScopes.filter(
+          (scope): scope is string =>
+            typeof scope === "string" &&
+            API_KEY_SCOPES.includes(scope as (typeof API_KEY_SCOPES)[number]),
+        )
+      : [];
   } catch {
     scopes = [];
   }
@@ -1099,34 +1260,65 @@ async function requireTenantActor(
   env: AuthEnv,
   tenantId: string | null,
   roles: readonly AuthActor["role"][],
-  scope?: string,
+  scope: ApiKeyScope,
 ): Promise<AuthActor | null> {
   if (!tenantId) return null;
   const actor = await resolveActor(request, env);
   if (!actor || actor.tenantId !== tenantId || !roles.includes(actor.role))
     return null;
-  if (scope && actor.actorType === "api_key" && !actor.scopes.includes(scope))
-    return null;
+  if (!hasApiKeyScope(actor, scope)) return null;
   return actor;
 }
 
-async function resolveTenantKeyActor(
+async function requireUserActor(
   request: Request,
   env: AuthEnv,
-  roles: readonly AuthActor["role"][],
 ): Promise<AuthActor | null> {
-  const tenantId = requestedTenant(request);
-  if (!tenantId) return null;
   const actor = await resolveActor(request, env);
-  if (!actor || actor.tenantId !== tenantId || !roles.includes(actor.role))
-    return null;
-  return actor;
+  return actor?.actorType === "user" ? actor : null;
 }
 
-async function startEmailVerificationProvider(
+async function resolveSessionUserId(
+  request: Request,
   env: AuthEnv,
-  userId: string,
-  email: string,
-): Promise<void> {
-  await startVerification(env, userId, email);
+): Promise<string | null> {
+  if (!env.DB) return null;
+  const session = parseCookies(request.headers.get("Cookie")).get(
+    "openpilot_session",
+  );
+  if (!session) return null;
+  const now = new Date().toISOString();
+  const tokenHash = await sha256(session);
+  const row = await env.DB.prepare(
+    `SELECT s.user_id FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND s.revoked_at IS NULL
+       AND s.expires_at > ? AND u.status = 'active'`,
+  )
+    .bind(tokenHash, now)
+    .first<{ user_id: string }>();
+  if (!row) return null;
+  await env.DB.prepare(
+    "UPDATE sessions SET last_used_at = ? WHERE token_hash = ?",
+  )
+    .bind(now, tokenHash)
+    .run();
+  return row.user_id;
+}
+
+async function requireTenantUserActor(
+  request: Request,
+  env: AuthEnv,
+  tenantId: string | null,
+  roles: readonly AuthActor["role"][],
+): Promise<AuthActor | null> {
+  const actor = await requireUserActor(request, env);
+  if (
+    !tenantId ||
+    !actor ||
+    actor.tenantId !== tenantId ||
+    !roles.includes(actor.role)
+  )
+    return null;
+  return actor;
 }

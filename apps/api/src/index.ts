@@ -40,10 +40,7 @@ app.use("*", async (context, next) => {
   if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     const cookies = parseCookies(request.headers.get("Cookie"));
     const hasSession = cookies.has("openpilot_session");
-    const hasBearer = request.headers
-      .get("Authorization")
-      ?.startsWith("Bearer ");
-    if (hasSession && !hasBearer) {
+    if (hasSession) {
       const csrfCookie = cookies.get("openpilot_csrf");
       const csrfHeader = request.headers.get("X-CSRF-Token");
       if (!csrfCookie || !csrfHeader || csrfCookie !== csrfHeader) {

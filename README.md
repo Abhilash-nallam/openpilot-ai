@@ -40,6 +40,13 @@ or a BYOK endpoint. Provider credentials are passed to adapter constructors
 and are not stored by this milestone. Token usage is returned with a plan but
 is not persisted or quota-enforced yet.
 
+The `@openpilot/plugin-sdk` and `@openpilot/automation-engine` packages provide
+native action registration, input/output validation, permission checks,
+conditional sequential workflows, tenant-scoped idempotency, cancellation, and
+approval pauses. Workflow run state currently lives in memory; D1 persistence
+and Queue-based execution are not connected, so this engine is not yet suitable
+for durable production jobs.
+
 Before local Worker development or deployment, create a D1 database and update
 `database_id` in `wrangler.jsonc` with the ID returned by Cloudflare. Apply the
 schema with `pnpm exec wrangler d1 migrations apply openpilot-ai --local`.

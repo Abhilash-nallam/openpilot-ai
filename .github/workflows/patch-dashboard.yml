@@ -1,0 +1,93 @@
+name: Patch dashboard behavior
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/core-foundation
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Apply dashboard fixes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, before, after):
+              file = Path(path)
+              source = file.read_text()
+              if source.count(before) != 1:
+                  raise SystemExit(f"Expected one patch target in {path}")
+              file.write_text(source.replace(before, after))
+
+          replace_once(
+              "apps/dashboard/src/app.ts",
+              "    state.user = response.user;\n    state.actor = response.actor;\n    state.tenantId = response.actor.tenantId;",
+              "    state.user = response.user;\n    state.actor = response.actor;\n    state.page = \"overview\";\n    state.error = undefined;\n    state.tenantId = response.actor.tenantId;",
+          )
+          replace_once(
+              "apps/dashboard/src/app.ts",
+              "    if (error instanceof ApiError && error.status === 401) {\n      state.user = undefined;\n      render();",
+              "    if (error instanceof ApiError && error.status === 401) {\n      state.user = undefined;\n      state.actor = undefined;\n      state.tenantId = undefined;\n      state.workspaces = [];\n      state.workflows = [];\n      render();",
+          )
+          replace_once(
+              "apps/dashboard/src/app.ts",
+              "  } catch {\n    overviewRuns = [];\n    render();\n  }\n}\n\nlet overviewRuns:",
+              "  } catch (error) {\n    overviewRuns = [];\n    state.error = errorMessage(error);\n    render();\n  }\n}\n\nlet overviewRuns:",
+          )
+          replace_once(
+              "apps/dashboard/src/app.ts",
+              "    state.tenantId = target.value;\n    state.actor = state.actor\n      ? { ...state.actor, tenantId: target.value }\n      : undefined;\n    overviewRuns = [];\n    void loadPageData();",
+              "    state.tenantId = target.value;\n    const workspace = state.workspaces.find((item) => item.id === target.value);\n    state.actor = state.actor && workspace\n      ? { ...state.actor, tenantId: target.value, role: workspace.role }\n      : state.actor;\n    state.workflows = [];\n    state.approvals = [];\n    state.apiKeys = [];\n    overviewRuns = [];\n    void loadPageData();",
+          )
+          replace_once(
+              "apps/dashboard/src/app.ts",
+              "  const definition = readBuilder();\n  const errors = validateWorkflowDefinition(definition);",
+              "  const definition = readBuilder();\n  const inputErrors = Array.from(\n    root?.querySelectorAll<HTMLTextAreaElement>('textarea[data-key=\"input\"]') ?? [],\n  ).flatMap((element, index) => {\n    try {\n      const value: unknown = JSON.parse(element.value);\n      return typeof value === \"object\" && value !== null && !Array.isArray(value)\n        ? []\n        : [`Input for step ${index + 1} must be a JSON object.`];\n    } catch {\n      return [`Input for step ${index + 1} is not valid JSON.`];\n    }\n  });\n  const errors = [...validateWorkflowDefinition(definition), ...inputErrors];",
+          )
+          replace_once(
+              "apps/dashboard/src/app.ts",
+              "      await bootstrap();\n    } else if (action === \"register\") {",
+              "      state.page = \"overview\";\n      await bootstrap();\n    } else if (action === \"register\") {",
+          )
+          replace_once(
+              "apps/dashboard/src/app.ts",
+              "bootstrap();\n",
+              "window.addEventListener(\"openpilot:session-expired\", () => {\n  state.user = undefined;\n  state.actor = undefined;\n  state.tenantId = undefined;\n  state.workspaces = [];\n  state.page = \"login\";\n  state.error = \"Your session expired. Sign in again to continue.\";\n  render();\n});\n\nbootstrap();\n",
+          )
+          replace_once(
+              "apps/dashboard/src/api.ts",
+              "    throw new ApiError(response.status, code);",
+              "    if (\n      response.status === 401 &&\n      path !== \"/auth/me\" &&\n      path !== \"/auth/login\" &&\n      path !== \"/auth/logout\"\n    ) {\n      window.dispatchEvent(new Event(\"openpilot:session-expired\"));\n    }\n    throw new ApiError(response.status, code);",
+          )
+          replace_once(
+              "apps/dashboard/public/styles.css",
+              "@import url(\"\");\n\n",
+              "",
+          )
+          PY
+      - run: pnpm exec prettier --write apps/dashboard
+      - name: Commit dashboard fixes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/dashboard
+          if git diff --cached --quiet; then
+            echo "No dashboard changes were necessary."
+            exit 0
+          fi
+          git commit -m "Fix dashboard session and validation handling" -m "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>"
+          git push origin HEAD:feature/core-foundation

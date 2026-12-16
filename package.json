@@ -8,9 +8,12 @@
     "node": ">=22.5"
   },
   "scripts": {
-    "build": "pnpm --filter @openpilot/api build",
-    "check-types": "pnpm --filter @openpilot/core check-types && pnpm --filter @openpilot/database check-types && pnpm --filter @openpilot/llm-providers check-types && pnpm --filter @openpilot/ai-engine check-types && pnpm --filter @openpilot/plugin-sdk check-types && pnpm --filter @openpilot/automation-engine check-types && pnpm --filter @openpilot/api check-types",
+    "build": "pnpm build-dashboard && pnpm --filter @openpilot/api build",
+    "build-dashboard": "pnpm exec tsc -p apps/dashboard/tsconfig.json --noEmit false",
+    "check-dashboard": "pnpm exec tsc --noEmit -p apps/dashboard/tsconfig.json",
+    "check-types": "pnpm --filter @openpilot/core check-types && pnpm --filter @openpilot/database check-types && pnpm --filter @openpilot/llm-providers check-types && pnpm --filter @openpilot/ai-engine check-types && pnpm --filter @openpilot/plugin-sdk check-types && pnpm --filter @openpilot/automation-engine check-types && pnpm --filter @openpilot/api check-types && pnpm check-dashboard",
     "test": "pnpm --filter @openpilot/core test && pnpm --filter @openpilot/llm-providers test && pnpm --filter @openpilot/ai-engine test && pnpm --filter @openpilot/plugin-sdk test && pnpm --filter @openpilot/automation-engine test && pnpm --filter @openpilot/api test",
+    "test-dashboard": "pnpm exec vitest run apps/dashboard/test",
     "validate:migrations": "node scripts/validate-migrations.mjs",
     "lint": "pnpm exec prettier --check ."
   },

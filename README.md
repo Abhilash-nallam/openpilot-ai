@@ -4,7 +4,9 @@ OpenPilot AI is a Cloudflare-first foundation for tenant-scoped AI automation.
 It includes deterministic AI planning, validated native plugins, a D1-backed
 durable workflow engine, Queue/outbox execution, authentication, workspaces,
 invitations, API keys, audit events, and Cloudflare Workers deployment
-scaffolding.
+scaffolding. The authenticated web dashboard is served as Worker static assets
+and consumes the existing session, workspace, workflow, approval, and API-key
+endpoints.
 
 ## Requirements
 
@@ -14,11 +16,26 @@ scaffolding.
 
 ## Validation
 
-GitHub Actions validates formatting, types, unit/integration tests, migrations,
-Worker build, dependencies, and CodeQL/secrets scanning on pushes and pull
-requests. `GET /health` checks Worker liveness without external services. `GET /ready`
-also checks D1 and returns `503` until a working `DB` binding is configured.
-The development server uses Wrangler's local D1 emulator.
+GitHub Actions validates formatting, dashboard and backend types, dashboard
+unit tests, backend unit/integration tests, migrations, Worker and dashboard
+asset builds, dependencies, and CodeQL/secrets scanning on pushes and pull
+requests. `GET /health` checks Worker liveness without external services.
+`GET /ready` also checks D1 and returns `503` until a working `DB` binding is
+configured. The development server uses Wrangler's local D1 emulator.
+
+The M6 dashboard provides registration, login/logout, email verification,
+workspace switching, overview, sequential workflow creation, run history and
+details, approval decisions, API-key management, and account status. It uses
+same-origin Secure HttpOnly session cookies and the backend CSRF cookie/header
+mechanism. The dashboard does not store session tokens.
+
+The current API does not expose provider configuration, plugin discovery,
+workflow update/delete/enable controls, global run analytics, member or
+invitation listing, or profile update endpoints. The API's plugin registry is
+empty, so workflow definitions can be saved but cannot currently execute plugin
+actions. The interface labels these limits and does not fabricate provider
+usage or available integrations. See [the dashboard guide](docs/dashboard.md)
+and [the API guide](docs/api.md).
 
 The AI engine is available as `@openpilot/ai-engine` and can create plans from
 simple commands without credentials. For other requests it accepts configured
@@ -36,11 +53,10 @@ conditional sequential workflows, tenant-scoped idempotency, cancellation, and
 approval pauses. The automation package now includes a D1-backed execution
 service and Queue consumer with a D1 outbox, lease recovery, retry tracking,
 approval resumption, cancellation, and execution events. The older in-memory
-executor remains available for compatibility and tests. The API does not yet
-register built-in integration plugins. Authenticated, tenant-scoped workflow
-endpoints are available for creating, reading, executing, cancelling, and
-approving workflow runs; clients need the appropriate user role or API-key
-scope. See [the API guide](docs/api.md).
+executor remains available for compatibility and tests. Authenticated,
+tenant-scoped workflow endpoints are available for creating, reading,
+executing, cancelling, and approving workflow runs; clients need the
+appropriate user role or API-key scope. See [the API guide](docs/api.md).
 
 Queue-backed handlers use at-least-once delivery. Stable idempotency keys are
 passed to plugin actions, but external side effects are only deduplicated if
@@ -48,7 +64,9 @@ the integration honors those keys; exactly-once external execution cannot be
 guaranteed across Worker restarts.
 
 Queue and Cron bindings are declared in `wrangler.jsonc`. Feature branch
-validation does not deploy or migrate production.
+validation does not deploy or migrate production. Dashboard static assets are
+compiled from TypeScript during the GitHub Actions build; the production
+deployment workflow remains manual and restricted to `main`.
 
 ## Deployment and operations
 

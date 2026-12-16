@@ -21,6 +21,7 @@ interface Env {
   Bindings: AuthEnv & {
     DB?: D1Database;
     WORKFLOW_QUEUE?: Queue<WorkflowJobMessage>;
+    ASSETS?: Fetcher;
   };
   Variables: { requestId: string };
 }
@@ -86,9 +87,25 @@ app.get("/ready", async (context) => {
   return context.json({ status: "ready" });
 });
 
+function isApiPath(pathname: string): boolean {
+  return ["/auth", "/workspaces", "/workflows", "/api-keys", "/health", "/ready"].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 const worker: ExportedHandler<Env["Bindings"], WorkflowJobMessage> = {
-  fetch(request, env, executionContext) {
-    return app.fetch(request, env, executionContext);
+  async fetch(request, env, executionContext) {
+    const response = await app.fetch(request, env, executionContext);
+    const pathname = new URL(request.url).pathname;
+    if (
+      response.status !== 404 ||
+      isApiPath(pathname) ||
+      !env.ASSETS ||
+      !["GET", "HEAD"].includes(request.method)
+    ) {
+      return response;
+    }
+    return securityHeaders(await env.ASSETS.fetch(request));
   },
   queue(batch, env) {
     return queueHandler(batch, env);

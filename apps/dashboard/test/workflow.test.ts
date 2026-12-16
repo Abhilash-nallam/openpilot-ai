@@ -4,13 +4,22 @@ import { validateWorkflowDefinition } from "../src/workflow";
 const validDefinition = {
   version: 1,
   steps: [
-    { id: "first-step", pluginId: "example-plugin", actionId: "createTask", input: { title: "Review" } },
+    {
+      id: "first-step",
+      pluginId: "example-plugin",
+      actionId: "createTask",
+      input: { title: "Review" },
+    },
     {
       id: "second-step",
       pluginId: "example-plugin",
       actionId: "notifyOwner",
       input: {},
-      condition: { stepId: "first-step", outputPath: "result.approved", equals: true },
+      condition: {
+        stepId: "first-step",
+        outputPath: "result.approved",
+        equals: true,
+      },
     },
   ],
 };

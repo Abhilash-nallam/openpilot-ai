@@ -30,10 +30,14 @@ function readCookie(name: string): string | undefined {
   }
 }
 
-export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  options: ApiOptions = {},
+): Promise<T> {
   const method = options.method ?? "GET";
   const headers = new Headers();
-  if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  if (options.body !== undefined)
+    headers.set("Content-Type", "application/json");
   if (options.tenantId) headers.set("X-Tenant-ID", options.tenantId);
   if (method !== "GET") {
     const csrfToken = readCookie("openpilot_csrf");
@@ -44,7 +48,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     method,
     headers,
     credentials: "same-origin",
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    ...(options.body === undefined
+      ? {}
+      : { body: JSON.stringify(options.body) }),
   });
   const text = await response.text();
   let payload: unknown = {};
@@ -57,7 +63,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   }
   if (!response.ok) {
     const code =
-      typeof payload === "object" && payload !== null && "error" in payload &&
+      typeof payload === "object" &&
+      payload !== null &&
+      "error" in payload &&
       typeof payload.error === "string"
         ? payload.error
         : "request_failed";

@@ -28,7 +28,11 @@ export function validateWorkflowDefinition(value: unknown): string[] {
   }
   const definition = value as Record<string, unknown>;
   if (definition.version !== 1) return ["Workflow version must be 1."];
-  if (!Array.isArray(definition.steps) || definition.steps.length < 1 || definition.steps.length > 50) {
+  if (
+    !Array.isArray(definition.steps) ||
+    definition.steps.length < 1 ||
+    definition.steps.length > 50
+  ) {
     return ["Add between 1 and 50 sequential action steps."];
   }
 
@@ -45,30 +49,59 @@ export function validateWorkflowDefinition(value: unknown): string[] {
     } else if (precedingSteps.has(step.id)) {
       errors.push(`Step identifier "${step.id}" is duplicated.`);
     }
-    if (typeof step.pluginId !== "string" || !pluginIdPattern.test(step.pluginId)) {
+    if (
+      typeof step.pluginId !== "string" ||
+      !pluginIdPattern.test(step.pluginId)
+    ) {
       errors.push(`Step ${index + 1} needs a valid plugin identifier.`);
     }
-    if (typeof step.actionId !== "string" || !actionIdPattern.test(step.actionId)) {
+    if (
+      typeof step.actionId !== "string" ||
+      !actionIdPattern.test(step.actionId)
+    ) {
       errors.push(`Step ${index + 1} needs a valid action identifier.`);
     }
-    if (typeof step.input !== "object" || step.input === null || Array.isArray(step.input)) {
+    if (
+      typeof step.input !== "object" ||
+      step.input === null ||
+      Array.isArray(step.input)
+    ) {
       errors.push(`Input for step ${index + 1} must be a JSON object.`);
     }
     if (step.condition !== undefined) {
       const condition = step.condition;
-      if (typeof condition !== "object" || condition === null || Array.isArray(condition)) {
+      if (
+        typeof condition !== "object" ||
+        condition === null ||
+        Array.isArray(condition)
+      ) {
         errors.push(`Condition for step ${index + 1} must be an object.`);
       } else {
         const candidate = condition as Record<string, unknown>;
-        if (typeof candidate.stepId !== "string" || !precedingSteps.has(candidate.stepId)) {
-          errors.push(`Condition for step ${index + 1} must reference an earlier step.`);
+        if (
+          typeof candidate.stepId !== "string" ||
+          !precedingSteps.has(candidate.stepId)
+        ) {
+          errors.push(
+            `Condition for step ${index + 1} must reference an earlier step.`,
+          );
         }
-        if (typeof candidate.outputPath !== "string" || !outputPathPattern.test(candidate.outputPath)) {
-          errors.push(`Condition for step ${index + 1} needs a valid output path.`);
+        if (
+          typeof candidate.outputPath !== "string" ||
+          !outputPathPattern.test(candidate.outputPath)
+        ) {
+          errors.push(
+            `Condition for step ${index + 1} needs a valid output path.`,
+          );
         }
         const equals = candidate.equals;
-        if (equals !== null && !["string", "number", "boolean"].includes(typeof equals)) {
-          errors.push(`Condition for step ${index + 1} needs a simple comparison value.`);
+        if (
+          equals !== null &&
+          !["string", "number", "boolean"].includes(typeof equals)
+        ) {
+          errors.push(
+            `Condition for step ${index + 1} needs a simple comparison value.`,
+          );
         }
       }
     }

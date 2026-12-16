@@ -88,9 +88,14 @@ app.get("/ready", async (context) => {
 });
 
 function isApiPath(pathname: string): boolean {
-  return ["/auth", "/workspaces", "/workflows", "/api-keys", "/health", "/ready"].some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+  return [
+    "/auth",
+    "/workspaces",
+    "/workflows",
+    "/api-keys",
+    "/health",
+    "/ready",
+  ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 const worker: ExportedHandler<Env["Bindings"], WorkflowJobMessage> = {

@@ -69,6 +69,14 @@ export async function api<T>(
       typeof payload.error === "string"
         ? payload.error
         : "request_failed";
+    if (
+      response.status === 401 &&
+      path !== "/auth/me" &&
+      path !== "/auth/login" &&
+      path !== "/auth/logout"
+    ) {
+      window.dispatchEvent(new Event("openpilot:session-expired"));
+    }
     throw new ApiError(response.status, code);
   }
   return payload as T;

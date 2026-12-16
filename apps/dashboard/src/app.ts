@@ -194,6 +194,8 @@ async function bootstrap(): Promise<void> {
     const response = await api<{ user: User; actor: Actor }>("/auth/me");
     state.user = response.user;
     state.actor = response.actor;
+    state.page = "overview";
+    state.error = undefined;
     state.tenantId = response.actor.tenantId;
     await loadWorkspaces();
     render();
@@ -201,6 +203,10 @@ async function bootstrap(): Promise<void> {
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       state.user = undefined;
+      state.actor = undefined;
+      state.tenantId = undefined;
+      state.workspaces = [];
+      state.workflows = [];
       render();
       return;
     }
@@ -275,8 +281,9 @@ async function loadOverviewRuns(): Promise<void> {
       )
       .slice(0, 8);
     render();
-  } catch {
+  } catch (error) {
     overviewRuns = [];
+    state.error = errorMessage(error);
     render();
   }
 }
@@ -552,9 +559,14 @@ root?.addEventListener("change", (event) => {
   const target = event.target;
   if (target instanceof HTMLSelectElement && target.id === "workspace-select") {
     state.tenantId = target.value;
-    state.actor = state.actor
-      ? { ...state.actor, tenantId: target.value }
-      : undefined;
+    const workspace = state.workspaces.find((item) => item.id === target.value);
+    state.actor =
+      state.actor && workspace
+        ? { ...state.actor, tenantId: target.value, role: workspace.role }
+        : state.actor;
+    state.workflows = [];
+    state.approvals = [];
+    state.apiKeys = [];
     overviewRuns = [];
     void loadPageData();
   }
@@ -660,7 +672,22 @@ root?.addEventListener("click", async (event) => {
 
 function validateBuilder(): WorkflowDefinition | undefined {
   const definition = readBuilder();
-  const errors = validateWorkflowDefinition(definition);
+  const inputErrors = Array.from(
+    root?.querySelectorAll<HTMLTextAreaElement>('textarea[data-key="input"]') ??
+      [],
+  ).flatMap((element, index) => {
+    try {
+      const value: unknown = JSON.parse(element.value);
+      return typeof value === "object" &&
+        value !== null &&
+        !Array.isArray(value)
+        ? []
+        : [`Input for step ${index + 1} must be a JSON object.`];
+    } catch {
+      return [`Input for step ${index + 1} is not valid JSON.`];
+    }
+  });
+  const errors = [...validateWorkflowDefinition(definition), ...inputErrors];
   const container = root?.querySelector<HTMLDivElement>("#builder-validation");
   if (container)
     container.innerHTML = errors.length
@@ -769,6 +796,7 @@ root?.addEventListener("submit", async (event) => {
         method: "POST",
         body: { email: value("email"), password: value("password") },
       });
+      state.page = "overview";
       await bootstrap();
     } else if (action === "register") {
       const result = await api<{ provider_status: string }>("/auth/register", {
@@ -863,6 +891,16 @@ root?.addEventListener("click", (event) => {
   ) {
     document.querySelector(".sidebar")?.classList.remove("open");
   }
+});
+
+window.addEventListener("openpilot:session-expired", () => {
+  state.user = undefined;
+  state.actor = undefined;
+  state.tenantId = undefined;
+  state.workspaces = [];
+  state.page = "login";
+  state.error = "Your session expired. Sign in again to continue.";
+  render();
 });
 
 bootstrap();

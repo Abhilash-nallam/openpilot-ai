@@ -122,10 +122,25 @@ async function main() {
     await page
       .getByText("The service is temporarily unavailable.", { exact: false })
       .waitFor();
+    const bootstrapRetry = page.waitForResponse((retryResponse) => {
+      const url = new URL(retryResponse.url());
+      return (
+        url.pathname === "/auth/me" && url.origin === new URL(baseUrl).origin
+      );
+    });
     await page.getByRole("button", { name: "Retry connection" }).click();
     await page
       .getByRole("button", { name: "Retry connection" })
       .waitFor({ state: "detached" });
+    assert.equal(
+      (await bootstrapRetry).status(),
+      401,
+      "A retry without a session should resolve to the unauthenticated state.",
+    );
+    await page.locator(".notice.error").waitFor({ state: "detached" });
+    await page
+      .getByRole("heading", { name: "Welcome back", exact: true })
+      .waitFor();
     await page.unrouteAll();
     assert.equal(
       await page.title(),

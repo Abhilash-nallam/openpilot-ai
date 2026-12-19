@@ -46,6 +46,12 @@ async function main() {
     const url = new URL(requestUrl);
     return url.pathname.replace(/\/[^/]{40,}/g, "/:redacted");
   };
+  const selectMobilePage = async (name) => {
+    if (!(await page.locator(".sidebar.open").count())) {
+      await page.getByRole("button", { name: "Open navigation" }).click();
+    }
+    await page.getByRole("button", { name, exact: true }).click();
+  };
 
   try {
     page.on("console", (message) => {
@@ -173,7 +179,7 @@ async function main() {
     const workspaceId = await workspaceOption.getAttribute("value");
     assert.ok(workspaceId, "Created workspace should be selectable.");
     await page.locator("#workspace-select").selectOption(workspaceId);
-    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await selectMobilePage("Workflows");
     await page
       .getByRole("heading", { name: "Workflows", exact: true })
       .waitFor();
@@ -199,13 +205,13 @@ async function main() {
     );
     await page.getByText("No executions recorded").waitFor();
 
-    await page.getByRole("button", { name: "Approvals", exact: true }).click();
+    await selectMobilePage("Approvals");
     await page
       .getByRole("heading", { name: "Approvals", exact: true })
       .waitFor();
     await page.getByText("No pending approvals").waitFor();
 
-    await page.getByRole("button", { name: "API keys", exact: true }).click();
+    await selectMobilePage("API keys");
     await page
       .getByRole("heading", { name: "API keys", exact: true })
       .waitFor();
@@ -228,7 +234,7 @@ async function main() {
         await route.continue();
       },
     );
-    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await selectMobilePage("Workflows");
     await page.getByText("Loading workspace data…").waitFor();
     await page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -247,8 +253,8 @@ async function main() {
           body: JSON.stringify({ error: "preview_test_unavailable" }),
         }),
     );
-    await page.getByRole("button", { name: "Overview", exact: true }).click();
-    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await selectMobilePage("Overview");
+    await selectMobilePage("Workflows");
     await page.getByText("Could not load this view").waitFor();
     await page.unrouteAll();
 
@@ -273,7 +279,7 @@ async function main() {
         sameSite: "Lax",
       },
     ]);
-    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await selectMobilePage("Workflows");
     await page
       .getByRole("heading", { name: "Welcome back", exact: true })
       .waitFor();

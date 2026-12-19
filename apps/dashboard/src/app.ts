@@ -184,6 +184,12 @@ function date(value: unknown): string {
       }).format(parsed);
 }
 
+function toastMarkup(): string {
+  return state.notice
+    ? `<div class="toast ${esc(state.notice.kind)}" role="status">${esc(state.notice.message)}</div>`
+    : "";
+}
+
 function setPage(page: string): void {
   state.page = page;
   state.error = undefined;
@@ -320,7 +326,7 @@ function shell(pageContent: string): string {
   const initials = (state.user?.display_name || state.user?.email || "U")
     .slice(0, 1)
     .toUpperCase();
-  return `<div class="shell"><aside class="sidebar" aria-label="Main navigation"><div class="brand"><span class="brand-mark">O</span><span>OpenPilot AI<small>Automation workspace</small></span></div><div class="nav-label">Workspace</div><nav class="nav">${navItems.map(([id, label, icon]) => `<button data-page="${id}" ${state.page === id ? 'aria-current="page"' : ""}><span class="nav-icon" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</nav><div class="sidebar-bottom"><p>Secure workspace operations</p><p class="workspace-badge">${esc(state.actor?.role ?? "member")} access · ${esc(state.actor?.actorType ?? "user")}</p></div></aside><section class="main-area"><header class="topbar"><div class="topbar-left"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open navigation">☰</button><label class="small-text" for="workspace-select">Workspace</label><select id="workspace-select" aria-label="Select workspace">${state.workspaces.map((workspace) => `<option value="${esc(workspace.id)}" ${workspace.id === state.tenantId ? "selected" : ""}>${esc(workspace.name)} · ${esc(workspace.role)}</option>`).join("")}</select></div><div class="topbar-actions"><button class="icon-button" data-action="theme" aria-label="Toggle dark or light theme" title="Toggle theme">◐</button><div class="user-chip"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="user-email">${esc(state.user?.email)}</span></div><button class="button small" data-action="logout">Sign out</button></div></header><main class="content">${state.error && state.page !== "overview" ? `<div class="notice error" role="alert">${esc(state.error)}</div><div style="height:14px"></div>` : ""}${pageContent}</main></section></div>${state.notice ? `<div class="toast ${esc(state.notice.kind)}" role="status">${esc(state.notice.message)}</div>` : ""}`;
+  return `<div class="shell"><aside class="sidebar" aria-label="Main navigation"><div class="brand"><span class="brand-mark">O</span><span>OpenPilot AI<small>Automation workspace</small></span></div><div class="nav-label">Workspace</div><nav class="nav">${navItems.map(([id, label, icon]) => `<button data-page="${id}" ${state.page === id ? 'aria-current="page"' : ""}><span class="nav-icon" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</nav><div class="sidebar-bottom"><p>Secure workspace operations</p><p class="workspace-badge">${esc(state.actor?.role ?? "member")} access · ${esc(state.actor?.actorType ?? "user")}</p></div></aside><section class="main-area"><header class="topbar"><div class="topbar-left"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open navigation">☰</button><label class="small-text" for="workspace-select">Workspace</label><select id="workspace-select" aria-label="Select workspace">${state.workspaces.map((workspace) => `<option value="${esc(workspace.id)}" ${workspace.id === state.tenantId ? "selected" : ""}>${esc(workspace.name)} · ${esc(workspace.role)}</option>`).join("")}</select></div><div class="topbar-actions"><button class="icon-button" data-action="theme" aria-label="Toggle dark or light theme" title="Toggle theme">◐</button><div class="user-chip"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="user-email">${esc(state.user?.email)}</span></div><button class="button small" data-action="logout">Sign out</button></div></header><main class="content">${state.error && state.page !== "overview" ? `<div class="notice error" role="alert">${esc(state.error)}</div><div style="height:14px"></div>` : ""}${pageContent}</main></section></div>${toastMarkup()}`;
 }
 
 function pageHeading(title: string, subtitle: string, action = ""): string {
@@ -463,7 +469,7 @@ let workflowRuns: Run[] = [];
 function render(): void {
   if (!root) return;
   if (!state.user) {
-    root.innerHTML = authPage();
+    root.innerHTML = `${authPage()}${toastMarkup()}`;
     return;
   }
   let content = "";

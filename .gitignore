@@ -8,5 +8,6 @@ coverage/
 .env.*
 !.env.example
 wrangler.deploy.jsonc
+wrangler.preview.deploy.jsonc
 *.log
 .DS_Store

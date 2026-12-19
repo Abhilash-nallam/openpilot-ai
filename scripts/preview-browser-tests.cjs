@@ -1,0 +1,177 @@
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { chromium } = require("playwright");
+
+const baseUrl = process.env.PREVIEW_URL;
+if (
+  !baseUrl ||
+  !/^https:\/\/openpilot-ai-preview\.[a-z0-9-]+\.workers\.dev$/.test(baseUrl)
+) {
+  throw new Error(
+    "PREVIEW_URL is missing or is not the isolated preview Worker.",
+  );
+}
+
+async function main() {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
+  const accountEmail = `preview-${randomUUID()}@example.test`;
+  const accountPassword = `T${randomUUID()}a9!`;
+  const workspaceName = `Preview ${randomUUID().slice(0, 8)}`;
+  const workflowName = `Browser check ${randomUUID().slice(0, 8)}`;
+
+  try {
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+    assert.equal(
+      await page.title(),
+      "OpenPilot AI",
+      "Dashboard document title should be present.",
+    );
+
+    await page.locator('[data-action="toggle-auth"]').click();
+    await page.getByLabel("Name (optional)").fill("Preview browser test");
+    await page.getByLabel("Email").fill(accountEmail);
+    await page.getByLabel("Password").fill(accountPassword);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByText("Account created.", { exact: false }).waitFor();
+
+    await page.getByLabel("Email").fill(accountEmail);
+    await page.getByLabel("Password").fill(accountPassword);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("heading", { name: "Overview" }).waitFor();
+    await page.locator("#workspace-select").waitFor();
+
+    const desktopWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    assert.ok(
+      desktopWidth <= 1440,
+      "Dashboard should not overflow horizontally at desktop width.",
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    assert.ok(
+      mobileWidth <= 390,
+      "Dashboard should not overflow horizontally at mobile width.",
+    );
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    assert.ok(
+      await page.locator(".sidebar.open").count(),
+      "Mobile navigation should open.",
+    );
+    await page.getByRole("button", { name: "Workspace", exact: true }).click();
+    await page.getByRole("heading", { name: "Workspace" }).waitFor();
+    await page.getByLabel("Create a shared workspace").fill(workspaceName);
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await page.getByText("Workspace created.", { exact: true }).waitFor();
+
+    const workspaceOption = page.locator("#workspace-select option").filter({
+      hasText: workspaceName,
+    });
+    const workspaceId = await workspaceOption.getAttribute("value");
+    assert.ok(workspaceId, "Created workspace should be selectable.");
+    await page.locator("#workspace-select").selectOption(workspaceId);
+    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await page.getByRole("heading", { name: "Workflows" }).waitFor();
+    await page.getByText("No workflows yet").waitFor();
+
+    await page.locator('.page-heading [data-action="new-workflow"]').click();
+    await page.getByRole("heading", { name: "Workflow builder" }).waitFor();
+    await page.getByLabel("Workflow name").fill(workflowName);
+    await page.getByLabel("Plugin ID").fill("preview-test-plugin");
+    await page.getByLabel("Action ID").fill("previewTestAction");
+    await page.getByLabel("Action input (JSON object)").fill("{}");
+    await page.getByRole("button", { name: "Save workflow" }).click();
+    await page.getByText(`Workflow “${workflowName}” created.`).waitFor();
+    await page.getByRole("button", { name: workflowName }).click();
+    await page.getByRole("heading", { name: workflowName }).waitFor();
+    assert.ok(
+      await page.getByRole("button", { name: "Run workflow" }).isDisabled(),
+      "Run must remain disabled while the backend has no registered actions.",
+    );
+    await page.getByText("No executions recorded").waitFor();
+
+    await page.getByRole("button", { name: "Approvals", exact: true }).click();
+    await page.getByRole("heading", { name: "Approvals" }).waitFor();
+    await page.getByText("No pending approvals").waitFor();
+
+    await page.getByRole("button", { name: "API keys", exact: true }).click();
+    await page.getByRole("heading", { name: "API keys" }).waitFor();
+    await page.getByLabel("Key name").fill("preview browser test");
+    await page.getByLabel("workflow:read").check();
+    await page.getByRole("button", { name: "Create API key" }).click();
+    const oneTimeSecret = await page.locator(".key-secret").textContent();
+    if (!oneTimeSecret || !oneTimeSecret.startsWith("op_")) {
+      throw new Error("API key creation did not show a one-time secret.");
+    }
+    await page.locator("[data-revoke-key]").click();
+    await page.getByText("API key revoked.", { exact: true }).waitFor();
+    await page.getByText("Revoked", { exact: true }).waitFor();
+
+    await page.route(
+      (url) =>
+        url.pathname === "/workflows" && url.origin === new URL(baseUrl).origin,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await route.continue();
+      },
+    );
+    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await page.getByText("Loading workspace data…").waitFor();
+    await page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === "/workflows" && url.origin === new URL(baseUrl).origin
+      );
+    });
+    await page.unrouteAll();
+    await page.route(
+      (url) =>
+        url.pathname === "/workflows" && url.origin === new URL(baseUrl).origin,
+      (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "preview_test_unavailable" }),
+        }),
+    );
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
+    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await page.getByText("Could not load this view").waitFor();
+    await page.unrouteAll();
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+    await page.getByLabel("Email").fill(accountEmail);
+    await page.getByLabel("Password").fill(accountPassword);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("heading", { name: "Overview" }).waitFor();
+    await page.context().addCookies([
+      {
+        name: "openpilot_session",
+        value: "expired-preview-session",
+        domain: new URL(baseUrl).hostname,
+        path: "/",
+        httpOnly: true,
+        secure: true,
+        sameSite: "Lax",
+      },
+    ]);
+    await page.getByRole("button", { name: "Workflows", exact: true }).click();
+    await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(
+    error instanceof Error ? error.message : "Browser test failed.",
+  );
+  process.exitCode = 1;
+});

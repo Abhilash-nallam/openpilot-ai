@@ -1,0 +1,142 @@
+name: Preview
+
+on:
+  push:
+    branches: [feature/core-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-preview
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/core-foundation'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check-dashboard
+      - run: pnpm test-dashboard
+      - run: pnpm check-types
+      - run: pnpm test
+      - run: pnpm validate:migrations
+      - run: pnpm build
+
+  deploy-preview:
+    needs: validate
+    if: github.ref == 'refs/heads/feature/core-foundation'
+    runs-on: ubuntu-latest
+    environment: preview
+    outputs:
+      preview_url: ${{ steps.deploy.outputs.preview_url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PREVIEW_DATABASE_ID: ${{ vars.CLOUDFLARE_PREVIEW_DATABASE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check preview configuration
+        shell: bash
+        run: |
+          missing=()
+          [[ -n "$CLOUDFLARE_API_TOKEN" ]] || missing+=("Actions secret CLOUDFLARE_PREVIEW_API_TOKEN or CLOUDFLARE_API_TOKEN")
+          [[ -n "$CLOUDFLARE_ACCOUNT_ID" ]] || missing+=("Actions secret CLOUDFLARE_ACCOUNT_ID")
+          [[ -n "$CLOUDFLARE_PREVIEW_DATABASE_ID" ]] || missing+=("Actions variable CLOUDFLARE_PREVIEW_DATABASE_ID")
+          if (( ${#missing[@]} )); then
+            {
+              echo "## Preview deployment blocked"
+              echo "Configure the following in the GitHub Actions \`preview\` environment:"
+              printf -- '- \`%s\`\n' "${missing[@]}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            printf 'Missing required preview configuration: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+      - name: Prepare isolated Wrangler configuration
+        run: node scripts/prepare-cloudflare-preview-config.mjs
+      - name: Apply preview D1 migrations
+        run: pnpm exec wrangler d1 migrations apply openpilot-ai-preview-db --remote --config wrangler.preview.deploy.jsonc
+      - name: Deploy preview Worker
+        id: deploy
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm exec wrangler deploy --config wrangler.preview.deploy.jsonc 2>&1 | tee "$RUNNER_TEMP/preview-deploy.log"
+          preview_url="$(grep -Eo 'https://openpilot-ai-preview\.[[:alnum:]-]+\.workers\.dev' "$RUNNER_TEMP/preview-deploy.log" | tail -n 1)"
+          if [[ -z "$preview_url" ]]; then
+            echo "Wrangler did not report the preview Workers URL." >&2
+            exit 1
+          fi
+          echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+      - name: Run non-destructive smoke tests
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          health="$(curl --fail --silent --show-error "$PREVIEW_URL/health")"
+          ready="$(curl --fail --silent --show-error "$PREVIEW_URL/ready")"
+          [[ "$health" == *'"status":"ok"'* ]]
+          [[ "$ready" == *'"status":"ready"'* ]]
+          curl --fail --silent --show-error "$PREVIEW_URL/" | grep -q '<title>OpenPilot AI</title>'
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$PREVIEW_URL/auth/me")"
+          [[ "$status" == "401" ]]
+          {
+            echo "## Preview deployment"
+            echo "- **URL:** $PREVIEW_URL"
+            echo "- **Worker:** \`openpilot-ai-preview\`"
+            echo "- **Database:** \`openpilot-ai-preview-db\`"
+            echo "- **Migrations:** applied to preview D1 only"
+            echo "- **Smoke tests:** health, readiness, dashboard assets, and unauthenticated API behavior passed"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  browser-tests:
+    needs: deploy-preview
+    if: github.ref == 'refs/heads/feature/core-foundation'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright browser
+        run: |
+          npm install --global playwright@1.58.0
+          playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+      - name: Validate preview in desktop and mobile browsers
+        env:
+          PREVIEW_URL: ${{ needs.deploy-preview.outputs.preview_url }}
+        run: node scripts/preview-browser-tests.cjs
+      - name: Publish browser test summary
+        if: always()
+        env:
+          PREVIEW_URL: ${{ needs.deploy-preview.outputs.preview_url }}
+        run: |
+          {
+            echo "## Preview browser validation"
+            echo "- **URL:** $PREVIEW_URL"
+            echo "- Browser checks run on GitHub-hosted Ubuntu with Chromium."
+            echo "- Workflow execution and populated run details remain unavailable because the backend registers no plugin actions."
+            echo "- Approval decisions remain untestable without a real action that creates pending approvals."
+          } >> "$GITHUB_STEP_SUMMARY"

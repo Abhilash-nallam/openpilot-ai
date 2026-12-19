@@ -5,6 +5,36 @@ The repository's only deployment workflow is manually triggered through GitHub
 Actions and is restricted to `main` plus the protected `production`
 environment.
 
+The `Preview` workflow is separate from production and runs only on
+`feature/core-foundation` (or when manually dispatched on that branch). It
+deploys the `openpilot-ai-preview` Worker and applies migrations only to the
+`openpilot-ai-preview-db` D1 database. Its generated Wrangler configuration
+uses separate preview queue names; it does not read or modify production
+resource IDs.
+
+## Preview environment
+
+Configure the GitHub Actions `preview` environment with:
+
+- Secret `CLOUDFLARE_API_TOKEN` (or `CLOUDFLARE_PREVIEW_API_TOKEN`) — a
+  Cloudflare API token permitted to deploy the preview Worker and apply
+  migrations to the preview database.
+- Secret `CLOUDFLARE_ACCOUNT_ID`.
+- Variable `CLOUDFLARE_PREVIEW_DATABASE_ID` — the UUID of
+  `openpilot-ai-preview-db`.
+
+Create these isolated Cloudflare Queues in the same account before deploying:
+
+- `openpilot-ai-preview-workflows`
+- `openpilot-ai-preview-workflows-dlq`
+
+The preview environment's API token must not be used by production deployments.
+The workflow checks required GitHub configuration names without printing any
+secret values and writes the deployed Workers URL and smoke-test results to the
+Actions summary. GitHub-hosted Playwright tests create a unique disposable
+account and workspace for each run. They verify the UI's supported behavior;
+they do not fabricate workflow runs or approvals.
+
 ## Cloudflare resources
 
 Provision a separate D1 database and queue pair for each environment:

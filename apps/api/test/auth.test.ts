@@ -40,6 +40,26 @@ describe("authentication primitives", () => {
 });
 
 describe("API security", () => {
+  it("allows same-origin mutations without a CORS allowlist", async () => {
+    const response = await app.request(
+      "https://app.example.test/auth/register",
+      {
+        method: "POST",
+        headers: {
+          Origin: "https://app.example.test",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: "new-user@example.test",
+          password: "CorrectHorseBattery1",
+        }),
+      },
+      {},
+    );
+
+    expect(response.status).not.toBe(403);
+  });
+
   it("adds correlation IDs and security headers", async () => {
     const response = await app.request("/health", {
       headers: { "X-Correlation-ID": "test-correlation-1" },

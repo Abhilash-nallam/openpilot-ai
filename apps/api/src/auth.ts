@@ -231,6 +231,7 @@ export function validateOrigin(request: Request, env: AuthEnv): boolean {
   }
   const origin = request.headers.get("Origin");
   if (!origin) return true;
+  if (origin === new URL(request.url).origin) return true;
   const allowed = (env.CORS_ALLOWED_ORIGINS ?? "")
     .split(",")
     .map((item) => item.trim())

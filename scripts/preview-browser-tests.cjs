@@ -21,8 +21,75 @@ async function main() {
   const accountPassword = `T${randomUUID()}a9!`;
   const workspaceName = `Preview ${randomUUID().slice(0, 8)}`;
   const workflowName = `Browser check ${randomUUID().slice(0, 8)}`;
+  const diagnostics = { consoleErrors: [], failedRequests: [] };
+  const safeText = (value) =>
+    value
+      .replace(/https?:\/\/[^\s"'<>]+/g, (url) => {
+        try {
+          const parsed = new URL(url);
+          return `${parsed.origin}${parsed.pathname.replace(/\/[^/]{40,}/g, "/:redacted")}`;
+        } catch {
+          return "[url]";
+        }
+      })
+      .replace(
+        /\b(?:bearer|password|token|secret|authorization)\s*[:=]\s*\S+/gi,
+        "[redacted]",
+      )
+      .replace(/\bop_[A-Za-z0-9_-]+\b/g, "[redacted-key]")
+      .replace(
+        /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+        "[redacted-email]",
+      )
+      .slice(0, 400);
+  const safePath = (requestUrl) => {
+    const url = new URL(requestUrl);
+    return url.pathname.replace(/\/[^/]{40,}/g, "/:redacted");
+  };
 
   try {
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        diagnostics.consoleErrors.push(safeText(message.text()));
+      }
+    });
+    page.on("pageerror", (error) => {
+      diagnostics.consoleErrors.push(safeText(error.message));
+    });
+    page.on("requestfailed", (request) => {
+      diagnostics.failedRequests.push({
+        method: request.method(),
+        path: safePath(request.url()),
+        error: safeText(request.failure()?.errorText ?? "request failed"),
+      });
+    });
+    page.on("response", (response) => {
+      if (response.status() >= 400) {
+        diagnostics.failedRequests.push({
+          method: response.request().method(),
+          path: safePath(response.url()),
+          status: response.status(),
+        });
+      }
+    });
+
+    let authMeFailures = 0;
+    await page.route(
+      (url) =>
+        url.pathname === "/auth/me" && url.origin === new URL(baseUrl).origin,
+      async (route) => {
+        authMeFailures++;
+        if (authMeFailures <= 2) {
+          await route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "database_unavailable" }),
+          });
+        } else {
+          await route.continue();
+        }
+      },
+    );
     const response = await page.goto(baseUrl, { waitUntil: "networkidle" });
     if (!response?.ok()) {
       throw new Error(
@@ -41,6 +108,14 @@ async function main() {
         `Preview page did not show the sign-in screen: ${JSON.stringify(pageState)}`,
       );
     }
+    await page
+      .getByText("The service is temporarily unavailable.", { exact: false })
+      .waitFor();
+    await page.getByRole("button", { name: "Retry connection" }).click();
+    await page
+      .getByRole("button", { name: "Retry connection" })
+      .waitFor({ state: "detached" });
+    await page.unrouteAll();
     assert.equal(
       await page.title(),
       "OpenPilot AI",
@@ -181,6 +256,7 @@ async function main() {
     await page.getByRole("button", { name: "Workflows", exact: true }).click();
     await page.getByRole("heading", { name: "Welcome back" }).waitFor();
   } finally {
+    console.log(`Browser diagnostics: ${JSON.stringify(diagnostics)}`);
     await browser.close();
   }
 }

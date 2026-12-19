@@ -77,6 +77,7 @@ const state: {
   workflowSearch: string;
   draftSteps: WorkflowStepDefinition[];
   notice?: { message: string; kind: string };
+  bootstrapFailed: boolean;
 } = {
   workspaces: [],
   page: "overview",
@@ -87,6 +88,7 @@ const state: {
   apiKeys: [],
   workflowSearch: "",
   draftSteps: [],
+  bootstrapFailed: false,
 };
 
 const navItems = [
@@ -135,6 +137,10 @@ function errorMessage(error: unknown): string {
       invalid_credentials: "Email or password is incorrect.",
       email_verification_required:
         "Verify your email address before signing in.",
+      request_timeout:
+        "The request timed out. Check your connection and try again.",
+      network_error:
+        "Could not reach the service. Check your connection and try again.",
       invalid_workflow:
         "The workflow is invalid. Review the step configuration.",
       workflow_bindings_unavailable:
@@ -190,6 +196,7 @@ function setPage(page: string): void {
 }
 
 async function bootstrap(): Promise<void> {
+  state.bootstrapFailed = false;
   try {
     const response = await api<{ user: User; actor: Actor }>("/auth/me");
     state.user = response.user;
@@ -200,6 +207,7 @@ async function bootstrap(): Promise<void> {
     await loadWorkspaces();
     render();
     await loadPageData();
+    state.bootstrapFailed = false;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       state.user = undefined;
@@ -207,9 +215,19 @@ async function bootstrap(): Promise<void> {
       state.tenantId = undefined;
       state.workspaces = [];
       state.workflows = [];
+      state.approvals = [];
+      state.apiKeys = [];
+      state.selectedWorkflow = undefined;
+      state.selectedRun = undefined;
+      state.loading = false;
+      state.authMode = "login";
+      overviewRuns = [];
+      state.error = undefined;
+      state.bootstrapFailed = false;
       render();
       return;
     }
+    state.bootstrapFailed = true;
     state.error = errorMessage(error);
     render();
   }
@@ -295,7 +313,7 @@ function authPage(): string {
     return `<main class="auth-page"><section class="auth-aside"><div class="brand"><span class="brand-mark">O</span><span>OpenPilot AI<small>Automation workspace</small></span></div><div class="auth-copy"><h1>One last step.</h1><p>Submit the single-use verification token from your email provider to confirm your address.</p></div><div class="auth-foot">Your session and provider secrets stay on the server.</div></section><section class="auth-main"><div class="auth-card"><h2>Verify your email</h2><p>Verification is required only when enabled for this environment.</p>${state.error ? `<div class="notice error" role="alert">${esc(state.error)}</div>` : ""}<form class="form-grid" data-form="verify"><div class="form-field"><label for="verify-token">Verification token</label><input id="verify-token" name="token" autocomplete="one-time-code" required /></div><button class="button primary" type="submit">Verify email</button></form><p class="auth-switch"><button data-action="auth-login">Back to sign in</button></p></div></section></main>`;
   }
   const registering = state.authMode === "register";
-  return `<main class="auth-page"><section class="auth-aside"><div class="brand"><span class="brand-mark">O</span><span>OpenPilot AI<small>Automation workspace</small></span></div><div class="auth-copy"><h1>Make work flow.</h1><p>Build and operate tenant-scoped AI workflows with a clear view of every run, approval, and workspace.</p></div><div class="auth-foot">Secure sessions · Workspace-scoped access · Cloudflare Workers</div></section><section class="auth-main"><div class="auth-card"><h2>${registering ? "Create your account" : "Welcome back"}</h2><p>${registering ? "Start with a personal workspace. You can invite collaborators later." : "Sign in to continue to your workspace."}</p>${state.error ? `<div class="notice error" role="alert">${esc(state.error)}</div>` : ""}<form class="form-grid" data-form="${registering ? "register" : "login"}">${registering ? `<div class="form-field"><label for="display-name">Name <span class="muted">(optional)</span></label><input id="display-name" name="displayName" autocomplete="name" maxlength="100" /></div>` : ""}<div class="form-field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required /></div><div class="form-field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${registering ? "new-password" : "current-password"}" minlength="${registering ? "12" : "1"}" maxlength="128" required />${registering ? `<span class="form-hint">Use 12–128 characters with a lowercase letter, uppercase letter, and digit.</span>` : ""}</div><button class="button primary" type="submit">${registering ? "Create account" : "Sign in"}</button></form><p class="auth-switch">${registering ? "Already have an account?" : "New to OpenPilot AI?"} <button data-action="toggle-auth">${registering ? "Sign in" : "Create an account"}</button></p><p class="auth-switch"><button data-action="verify-page">Email verification</button></p></div></section></main>`;
+  return `<main class="auth-page"><section class="auth-aside"><div class="brand"><span class="brand-mark">O</span><span>OpenPilot AI<small>Automation workspace</small></span></div><div class="auth-copy"><h1>Make work flow.</h1><p>Build and operate tenant-scoped AI workflows with a clear view of every run, approval, and workspace.</p></div><div class="auth-foot">Secure sessions · Workspace-scoped access · Cloudflare Workers</div></section><section class="auth-main"><div class="auth-card"><h2>${registering ? "Create your account" : "Welcome back"}</h2><p>${registering ? "Start with a personal workspace. You can invite collaborators later." : "Sign in to continue to your workspace."}</p>${state.error ? `<div class="notice error" role="alert">${esc(state.error)}</div>` : ""}${state.bootstrapFailed && !state.user ? `<button class="button" data-action="retry-bootstrap">Retry connection</button>` : ""}<form class="form-grid" data-form="${registering ? "register" : "login"}">${registering ? `<div class="form-field"><label for="display-name">Name <span class="muted">(optional)</span></label><input id="display-name" name="displayName" autocomplete="name" maxlength="100" /></div>` : ""}<div class="form-field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required /></div><div class="form-field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${registering ? "new-password" : "current-password"}" minlength="${registering ? "12" : "1"}" maxlength="128" required />${registering ? `<span class="form-hint">Use 12–128 characters with a lowercase letter, uppercase letter, and digit.</span>` : ""}</div><button class="button primary" type="submit">${registering ? "Create account" : "Sign in"}</button></form><p class="auth-switch">${registering ? "Already have an account?" : "New to OpenPilot AI?"} <button data-action="toggle-auth">${registering ? "Sign in" : "Create an account"}</button></p><p class="auth-switch"><button data-action="verify-page">Email verification</button></p></div></section></main>`;
 }
 
 function shell(pageContent: string): string {
@@ -602,15 +620,18 @@ root?.addEventListener("click", async (event) => {
   if (action === "toggle-auth") {
     state.authMode = state.authMode === "login" ? "register" : "login";
     state.error = undefined;
+    state.bootstrapFailed = false;
     render();
   } else if (action === "auth-login") {
     state.authMode = "login";
     state.page = "login";
     state.error = undefined;
+    state.bootstrapFailed = false;
     render();
   } else if (action === "verify-page") {
     state.page = "verify";
     state.error = undefined;
+    state.bootstrapFailed = false;
     render();
   } else if (action === "menu")
     document.querySelector(".sidebar")?.classList.toggle("open");
@@ -628,6 +649,15 @@ root?.addEventListener("click", async (event) => {
     state.user = undefined;
     state.actor = undefined;
     state.tenantId = undefined;
+    state.workspaces = [];
+    state.workflows = [];
+    state.approvals = [];
+    state.apiKeys = [];
+    state.selectedWorkflow = undefined;
+    state.selectedRun = undefined;
+    state.loading = false;
+    state.authMode = "login";
+    overviewRuns = [];
     state.page = "login";
     render();
   } else if (action === "new-workflow") {
@@ -654,7 +684,13 @@ root?.addEventListener("click", async (event) => {
     state.selectedRun = undefined;
     render();
   } else if (action === "retry") {
-    void loadPageData();
+    if (state.bootstrapFailed) void bootstrap();
+    else void loadPageData();
+  } else if (action === "retry-bootstrap") {
+    state.error = undefined;
+    state.bootstrapFailed = false;
+    render();
+    void bootstrap();
   }
 
   const workflowId = button.dataset.workflow;
@@ -898,6 +934,14 @@ window.addEventListener("openpilot:session-expired", () => {
   state.actor = undefined;
   state.tenantId = undefined;
   state.workspaces = [];
+  state.workflows = [];
+  state.approvals = [];
+  state.apiKeys = [];
+  overviewRuns = [];
+  state.selectedWorkflow = undefined;
+  state.selectedRun = undefined;
+  state.loading = false;
+  state.authMode = "login";
   state.page = "login";
   state.error = "Your session expired. Sign in again to continue.";
   render();

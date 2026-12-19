@@ -6,6 +6,7 @@ describe("dashboard API client", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("uses the session cookie, tenant header, and CSRF cookie for writes", async () => {
@@ -60,5 +61,47 @@ describe("dashboard API client", () => {
       status: 401,
       code: "unauthorized",
     });
+  });
+
+  it("retries one transient GET failure", async () => {
+    let requests = 0;
+    vi.stubGlobal("document", { cookie: "" });
+    vi.stubGlobal("fetch", async () => {
+      requests++;
+      return requests === 1
+        ? Response.json({ error: "temporary_failure" }, { status: 503 })
+        : Response.json({ workspaces: [] });
+    });
+
+    await expect(api("/workspaces")).resolves.toEqual({ workspaces: [] });
+    expect(requests).toBe(2);
+  });
+
+  it("times out a stalled request and does not retry writes", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { cookie: "" });
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const request = api("/auth/login", {
+      method: "POST",
+      body: {},
+      timeoutMs: 10,
+    });
+    const result = expect(request).rejects.toMatchObject({
+      status: 0,
+      code: "request_timeout",
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    await result;
+    expect(fetchMock).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

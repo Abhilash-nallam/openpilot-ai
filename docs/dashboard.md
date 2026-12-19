@@ -14,6 +14,12 @@ cookie. Mutating requests copy the non-HttpOnly CSRF cookie into
 selected workspace. Workspace selection and API key secrets are held in page
 memory; only the non-sensitive theme preference is stored in local storage.
 
+Startup resolves the session before showing the dashboard or sign-in form.
+Requests time out after eight seconds; transient GET failures are retried once,
+while failed writes are reported without replaying them. Unauthenticated
+sessions open the sign-in form, authenticated 401 responses return to sign-in,
+and connection/bootstrap failures remain visible with a retry action.
+
 ## Available screens
 
 - Registration, login, logout, and email verification token submission.
@@ -42,7 +48,8 @@ it. These unavailable functions are not represented as working features.
 
 The CI workflow runs Prettier, dashboard TypeScript checking, focused dashboard
 API/definition tests, existing backend tests and migration checks, and the
-Wrangler dry-run build. Existing dependency audit and security workflows remain
-enabled. No preview or production deployment is configured by this change;
-production deployment remains manually authorized as documented in
-[DEPLOYMENT.md](../DEPLOYMENT.md).
+Wrangler dry-run build. The Preview workflow builds the dashboard modules,
+checks that the Worker serves them as JavaScript assets, then runs browser
+coverage against the isolated preview Worker. Existing dependency audit and
+security workflows remain enabled. Production deployment remains manually
+authorized as documented in [DEPLOYMENT.md](../DEPLOYMENT.md).

@@ -90,6 +90,7 @@ const state: {
   draftSteps: [],
   bootstrapFailed: false,
 };
+let noticeTimer: number | undefined;
 
 const navItems = [
   ["overview", "Overview", "◫"],
@@ -117,10 +118,12 @@ function esc(value: unknown): string {
 }
 
 function showNotice(message: string, kind = "success"): void {
+  if (noticeTimer !== undefined) window.clearTimeout(noticeTimer);
   state.notice = { message, kind };
   render();
-  window.setTimeout(() => {
+  noticeTimer = window.setTimeout(() => {
     state.notice = undefined;
+    noticeTimer = undefined;
     render();
   }, 4200);
 }

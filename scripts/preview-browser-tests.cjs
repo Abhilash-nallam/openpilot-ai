@@ -236,7 +236,42 @@ async function main() {
       .waitFor();
     await page.getByLabel("Key name").fill("preview browser test");
     await page.getByLabel("workflow:read").check();
+    assert.equal(
+      await page
+        .locator('form[data-form="key-create"] input[name="scopes"]:checked')
+        .count(),
+      1,
+      "The selected API key scope should be submitted.",
+    );
+    const keyCreationResponse = page.waitForResponse(
+      (keyResponse) => {
+        const url = new URL(keyResponse.url());
+        return (
+          keyResponse.request().method() === "POST" &&
+          url.pathname === "/api-keys" &&
+          url.origin === new URL(baseUrl).origin
+        );
+      },
+      { timeout: 10000 },
+    );
     await page.getByRole("button", { name: "Create API key" }).click();
+    const createdKeyResponse = await keyCreationResponse;
+    assert.equal(
+      createdKeyResponse.status(),
+      201,
+      `API key creation should succeed (HTTP ${createdKeyResponse.status()}).`,
+    );
+    await page
+      .locator(".key-secret")
+      .waitFor({ timeout: 5000 })
+      .catch(async () => {
+        const notices = await page
+          .locator('[role="alert"], .toast')
+          .allTextContents();
+        throw new Error(
+          `Created API key response was not rendered (notices: ${safeText(notices.join(" | "))}).`,
+        );
+      });
     const oneTimeSecret = await page.locator(".key-secret").textContent();
     if (!oneTimeSecret || !oneTimeSecret.startsWith("op_")) {
       throw new Error("API key creation did not show a one-time secret.");

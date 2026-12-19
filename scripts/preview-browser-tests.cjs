@@ -97,7 +97,9 @@ async function main() {
       );
     }
     try {
-      await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+      await page
+        .getByRole("heading", { name: "Welcome back", exact: true })
+        .waitFor();
     } catch {
       const pageState = await page.evaluate(() => ({
         url: location.href,
@@ -132,7 +134,9 @@ async function main() {
     await page.getByLabel("Email").fill(accountEmail);
     await page.getByLabel("Password").fill(accountPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Overview" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Overview", exact: true })
+      .waitFor();
     await page.locator("#workspace-select").waitFor();
 
     const desktopWidth = await page.evaluate(
@@ -156,7 +160,9 @@ async function main() {
       "Mobile navigation should open.",
     );
     await page.getByRole("button", { name: "Workspace", exact: true }).click();
-    await page.getByRole("heading", { name: "Workspace" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Workspace", exact: true })
+      .waitFor();
     await page.getByLabel("Create a shared workspace").fill(workspaceName);
     await page.getByRole("button", { name: "Create workspace" }).click();
     await page.getByText("Workspace created.", { exact: true }).waitFor();
@@ -168,11 +174,15 @@ async function main() {
     assert.ok(workspaceId, "Created workspace should be selectable.");
     await page.locator("#workspace-select").selectOption(workspaceId);
     await page.getByRole("button", { name: "Workflows", exact: true }).click();
-    await page.getByRole("heading", { name: "Workflows" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Workflows", exact: true })
+      .waitFor();
     await page.getByText("No workflows yet").waitFor();
 
     await page.locator('.page-heading [data-action="new-workflow"]').click();
-    await page.getByRole("heading", { name: "Workflow builder" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Workflow builder", exact: true })
+      .waitFor();
     await page.getByLabel("Workflow name").fill(workflowName);
     await page.getByLabel("Plugin ID").fill("preview-test-plugin");
     await page.getByLabel("Action ID").fill("previewTestAction");
@@ -180,7 +190,9 @@ async function main() {
     await page.getByRole("button", { name: "Save workflow" }).click();
     await page.getByText(`Workflow “${workflowName}” created.`).waitFor();
     await page.getByRole("button", { name: workflowName }).click();
-    await page.getByRole("heading", { name: workflowName }).waitFor();
+    await page
+      .getByRole("heading", { name: workflowName, exact: true })
+      .waitFor();
     assert.ok(
       await page.getByRole("button", { name: "Run workflow" }).isDisabled(),
       "Run must remain disabled while the backend has no registered actions.",
@@ -188,11 +200,15 @@ async function main() {
     await page.getByText("No executions recorded").waitFor();
 
     await page.getByRole("button", { name: "Approvals", exact: true }).click();
-    await page.getByRole("heading", { name: "Approvals" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Approvals", exact: true })
+      .waitFor();
     await page.getByText("No pending approvals").waitFor();
 
     await page.getByRole("button", { name: "API keys", exact: true }).click();
-    await page.getByRole("heading", { name: "API keys" }).waitFor();
+    await page
+      .getByRole("heading", { name: "API keys", exact: true })
+      .waitFor();
     await page.getByLabel("Key name").fill("preview browser test");
     await page.getByLabel("workflow:read").check();
     await page.getByRole("button", { name: "Create API key" }).click();
@@ -237,11 +253,15 @@ async function main() {
     await page.unrouteAll();
 
     await page.getByRole("button", { name: "Sign out" }).click();
-    await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Welcome back", exact: true })
+      .waitFor();
     await page.getByLabel("Email").fill(accountEmail);
     await page.getByLabel("Password").fill(accountPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.getByRole("heading", { name: "Overview" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Overview", exact: true })
+      .waitFor();
     await page.context().addCookies([
       {
         name: "openpilot_session",
@@ -254,7 +274,9 @@ async function main() {
       },
     ]);
     await page.getByRole("button", { name: "Workflows", exact: true }).click();
-    await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Welcome back", exact: true })
+      .waitFor();
   } finally {
     console.log(`Browser diagnostics: ${JSON.stringify(diagnostics)}`);
     await browser.close();

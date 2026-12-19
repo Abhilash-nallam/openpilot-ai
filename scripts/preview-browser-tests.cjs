@@ -23,8 +23,24 @@ async function main() {
   const workflowName = `Browser check ${randomUUID().slice(0, 8)}`;
 
   try {
-    await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+    const response = await page.goto(baseUrl, { waitUntil: "networkidle" });
+    if (!response?.ok()) {
+      throw new Error(
+        `Preview page request failed with HTTP ${response?.status() ?? "no response"}.`,
+      );
+    }
+    try {
+      await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+    } catch {
+      const pageState = await page.evaluate(() => ({
+        url: location.href,
+        title: document.title,
+        text: document.body.innerText.slice(0, 400),
+      }));
+      throw new Error(
+        `Preview page did not show the sign-in screen: ${JSON.stringify(pageState)}`,
+      );
+    }
     assert.equal(
       await page.title(),
       "OpenPilot AI",

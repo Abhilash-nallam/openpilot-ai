@@ -322,21 +322,21 @@ async function main() {
     await page
       .getByRole("heading", { name: "Overview", exact: true })
       .waitFor();
-    await page.context().addCookies([
-      {
-        name: "openpilot_session",
-        value: "expired-preview-session",
-        domain: new URL(baseUrl).hostname,
-        path: "/",
-        httpOnly: true,
-        secure: true,
-        sameSite: "Lax",
-      },
-    ]);
+    await page.route(
+      (url) =>
+        url.pathname === "/workflows" && url.origin === new URL(baseUrl).origin,
+      (route) =>
+        route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unauthorized" }),
+        }),
+    );
     await selectPage("Workflows");
     await page
       .getByRole("heading", { name: "Welcome back", exact: true })
       .waitFor();
+    await page.getByText("Your session has ended.", { exact: false }).waitFor();
   } finally {
     console.log(`Browser diagnostics: ${JSON.stringify(diagnostics)}`);
     await browser.close();

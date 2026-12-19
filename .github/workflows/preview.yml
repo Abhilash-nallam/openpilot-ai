@@ -4,6 +4,15 @@ on:
   push:
     branches: [feature/core-foundation]
   workflow_dispatch:
+    inputs:
+      deploy_preview:
+        description: Deploy the isolated preview Worker before browser tests
+        type: boolean
+        default: true
+      preview_url:
+        description: Existing isolated preview Worker URL when deployment is skipped
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -36,7 +45,7 @@ jobs:
 
   deploy-preview:
     needs: validate
-    if: github.ref == 'refs/heads/feature/core-foundation'
+    if: github.ref == 'refs/heads/feature/core-foundation' && (github.event_name != 'workflow_dispatch' || inputs.deploy_preview)
     runs-on: ubuntu-latest
     environment: preview
     outputs:
@@ -119,9 +128,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   browser-tests:
-    needs: deploy-preview
-    if: github.ref == 'refs/heads/feature/core-foundation'
-    runs-on: ubuntu-latest
+    needs: [validate, deploy-preview]
+    if: always() && github.ref == 'refs/heads/feature/core-foundation' && needs.validate.result == 'success' && (needs.deploy-preview.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.deploy_preview && inputs.preview_url != ''))
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -134,12 +143,12 @@ jobs:
           echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
       - name: Validate preview in desktop and mobile browsers
         env:
-          PREVIEW_URL: ${{ needs.deploy-preview.outputs.preview_url }}
+          PREVIEW_URL: ${{ inputs.preview_url || needs.deploy-preview.outputs.preview_url }}
         run: node scripts/preview-browser-tests.cjs
       - name: Publish browser test summary
         if: always()
         env:
-          PREVIEW_URL: ${{ needs.deploy-preview.outputs.preview_url }}
+          PREVIEW_URL: ${{ inputs.preview_url || needs.deploy-preview.outputs.preview_url }}
         run: |
           {
             echo "## Preview browser validation"

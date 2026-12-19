@@ -88,6 +88,8 @@ jobs:
             echo "CLOUDFLARE_API_TOKEN must not contain whitespace or line breaks." >&2
             exit 1
           fi
+      - name: Build preview dashboard assets
+        run: pnpm build-dashboard
       - name: Prepare isolated Wrangler configuration
         run: node scripts/prepare-cloudflare-preview-config.mjs
       - name: Apply preview D1 migrations

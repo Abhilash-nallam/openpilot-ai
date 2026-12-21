@@ -138,6 +138,10 @@ function errorMessage(error: unknown): string {
       database_unavailable:
         "The service is temporarily unavailable. Try again shortly.",
       invalid_credentials: "Email or password is incorrect.",
+      invalid_registration:
+        "Check your email and use a password of 12–128 characters with a lowercase letter, uppercase letter, and digit.",
+      registration_unavailable:
+        "Registration is unavailable for this email. Try signing in if you already have an account.",
       email_verification_required:
         "Verify your email address before signing in.",
       request_timeout:

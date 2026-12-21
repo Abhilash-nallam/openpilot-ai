@@ -162,6 +162,6 @@ jobs:
             echo "## Preview browser validation"
             echo "- **URL:** $PREVIEW_URL"
             echo "- Browser checks run on GitHub-hosted Ubuntu with Chromium."
-            echo "- Workflow execution and populated run details remain unavailable because the backend registers no plugin actions."
-            echo "- Approval decisions remain untestable without a real action that creates pending approvals."
+            echo "- Utility actions are registered; execution requires the preview Queue and D1 bindings."
+            echo "- Approval requests can be created using utility.requestApproval."
           } >> "$GITHUB_STEP_SUMMARY"

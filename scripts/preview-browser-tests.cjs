@@ -196,7 +196,22 @@ async function main() {
       .waitFor();
     await page.getByLabel("Create a shared workspace").fill(workspaceName);
     await page.getByRole("button", { name: "Create workspace" }).click();
-    await page.getByText("Workspace created.", { exact: true }).waitFor();
+    const workspaceOutcome = await Promise.race([
+      page
+        .getByText("Workspace created.", { exact: true })
+        .waitFor()
+        .then(() => "success"),
+      page
+        .locator(".notice.error")
+        .waitFor()
+        .then(() => "error"),
+    ]);
+    if (workspaceOutcome === "error") {
+      const errorText = await page.locator(".notice.error").allTextContents();
+      throw new Error(
+        `Workspace creation failed: ${safeText(errorText.join(" | "))}`,
+      );
+    }
 
     const workspaceOption = page.locator("#workspace-select option").filter({
       hasText: workspaceName,

@@ -247,24 +247,23 @@ async function main() {
     await page
       .locator("#builder-validation .notice.success")
       .waitFor({ timeout: 5000 });
-    console.log("Browser checkpoint: waiting for workflow creation response.");
-    const workflowCreateResponse = page.waitForResponse((candidate) => {
-      const url = new URL(candidate.url());
-      return (
-        candidate.request().method() === "POST" &&
-        url.pathname === "/workflows" &&
-        url.origin === new URL(baseUrl).origin
-      );
-    });
     await page.getByRole("button", { name: "Save workflow" }).click();
-    const createdWorkflow = await workflowCreateResponse;
-    const workflowPayload = await createdWorkflow.json().catch(() => ({}));
-    assert.equal(
-      createdWorkflow.status(),
-      201,
-      `Workflow creation should succeed (HTTP ${createdWorkflow.status()}: ${safeText(JSON.stringify(workflowPayload))}).`,
-    );
-    await page.getByText(`Workflow “${workflowName}” created.`).waitFor();
+    const workflowOutcome = await Promise.race([
+      page
+        .getByText(`Workflow “${workflowName}” created.`, { exact: true })
+        .waitFor()
+        .then(() => "success"),
+      page
+        .locator(".notice.error")
+        .waitFor()
+        .then(() => "error"),
+    ]);
+    if (workflowOutcome === "error") {
+      const errorText = await page.locator(".notice.error").allTextContents();
+      throw new Error(
+        `Workflow creation failed: ${safeText(errorText.join(" | "))}`,
+      );
+    }
     await page.getByText(workflowName, { exact: true }).waitFor();
     await page.getByRole("button", { name: workflowName }).click();
     await page

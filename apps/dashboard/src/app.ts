@@ -5,6 +5,19 @@ import {
   type WorkflowStepDefinition,
 } from "./workflow.js";
 
+interface PluginInfo {
+  id: string;
+  displayName: string;
+  version: string;
+  description: string;
+  permissions: string[];
+  actions: {
+    id: string;
+    description: string;
+    requiredPermissions: string[];
+    approvalPolicy: "never" | "always";
+  }[];
+}
 interface User {
   id: string;
   email: string;
@@ -67,6 +80,7 @@ const state: {
   page: string;
   authMode: "login" | "register";
   workflows: Workflow[];
+  plugins: PluginInfo[];
   loading: boolean;
   error?: string;
   selectedWorkflow?: Workflow;
@@ -83,6 +97,7 @@ const state: {
   page: "overview",
   authMode: "login",
   workflows: [],
+  plugins: [],
   loading: false,
   approvals: [],
   apiKeys: [],
@@ -266,6 +281,12 @@ async function loadPageData(): Promise<void> {
       });
       state.workflows = response.workflows;
     }
+    if (["integrations", "builder"].includes(state.page)) {
+      const response = await api<{ plugins: PluginInfo[] }>("/plugins", {
+        tenantId: state.tenantId,
+      });
+      state.plugins = response.plugins;
+    }
     if (state.page === "approvals") {
       const response = await api<{ approvals: Approval[] }>(
         "/workflows/approvals",
@@ -406,7 +427,7 @@ function newStep(index: number): WorkflowStepDefinition {
 
 function stepEditor(step: WorkflowStepDefinition, index: number): string {
   const condition = step.condition;
-  return `<article class="step-card"><span class="step-index" aria-label="Step ${index + 1}">${index + 1}</span><div><div class="step-title"><div><strong>Sequential action</strong> <small>runs ${index === 0 ? "first" : `after step ${index}`}</small></div>${state.draftSteps.length > 1 ? `<button type="button" class="button small danger" data-remove-step="${index}" aria-label="Remove step ${index + 1}">Remove</button>` : ""}</div><div class="step-fields"><div class="form-field"><label for="plugin-${index}">Plugin ID</label><input id="plugin-${index}" data-step="${index}" data-key="pluginId" value="${esc(step.pluginId)}" placeholder="registered-plugin" required /></div><div class="form-field"><label for="action-${index}">Action ID</label><input id="action-${index}" data-step="${index}" data-key="actionId" value="${esc(step.actionId)}" placeholder="performAction" required /></div><div class="form-field wide"><label for="input-${index}">Action input (JSON object)</label><textarea id="input-${index}" data-step="${index}" data-key="input" spellcheck="false" required>${esc(JSON.stringify(step.input, null, 2))}</textarea></div><div class="form-field wide"><label class="checkbox-row"><input type="checkbox" data-step="${index}" data-key="condition-enabled" ${condition ? "checked" : ""} ${index === 0 ? "disabled" : ""} />Run only when an earlier output matches</label>${index === 0 ? `<span class="form-hint">Conditions must refer to an earlier step.</span>` : ""}</div>${
+  return `<article class="step-card"><span class="step-index" aria-label="Step ${index + 1}">${index + 1}</span><div><div class="step-title"><div><strong>Sequential action</strong> <small>runs ${index === 0 ? "first" : `after step ${index}`}</small></div>${state.draftSteps.length > 1 ? `<button type="button" class="button small danger" data-remove-step="${index}" aria-label="Remove step ${index + 1}">Remove</button>` : ""}</div><div class="step-fields"><div class="form-field"><label for="plugin-${index}">Plugin</label><select id="plugin-${index}" data-step="${index}" data-key="pluginId" required><option value="">Choose a registered plugin</option>${state.plugins.map((plugin) => `<option value="${esc(plugin.id)}" ${plugin.id === step.pluginId ? "selected" : ""}>${esc(plugin.displayName)} (${esc(plugin.id)})</option>`).join("")}</select></div><div class="form-field"><label for="action-${index}">Action</label><select id="action-${index}" data-step="${index}" data-key="actionId" required><option value="">Choose an action</option>${(state.plugins.find((plugin) => plugin.id === step.pluginId)?.actions ?? []).map((action) => `<option value="${esc(action.id)}" ${action.id === step.actionId ? "selected" : ""}>${esc(action.id)} — ${esc(action.description)}</option>`).join("")}</select></div><div class="form-field wide"><label for="input-${index}">Action input (JSON object)</label><textarea id="input-${index}" data-step="${index}" data-key="input" spellcheck="false" required>${esc(JSON.stringify(step.input, null, 2))}</textarea></div><div class="form-field wide"><label class="checkbox-row"><input type="checkbox" data-step="${index}" data-key="condition-enabled" ${condition ? "checked" : ""} ${index === 0 ? "disabled" : ""} />Run only when an earlier output matches</label>${index === 0 ? `<span class="form-hint">Conditions must refer to an earlier step.</span>` : ""}</div>${
     condition
       ? `<div class="form-field"><label for="condition-step-${index}">Earlier step</label><select id="condition-step-${index}" data-step="${index}" data-key="condition-step">${state.draftSteps
           .slice(0, index)
@@ -429,7 +450,8 @@ function approvalsPage(): string {
 }
 
 function integrationsPage(): string {
-  return `${pageHeading("Integrations", "Review available plugin actions and their permissions.")}<section class="card"><div class="card-header"><div><h2>Registered plugins</h2><p class="card-subtitle">Plugin discovery and permission metadata are not exposed by the current API.</p></div></div><div class="empty-state"><strong>No plugins registered in this backend</strong><p>The API's plugin registry is currently empty. No integrations can be configured or executed from this dashboard, and no integration is presented as available.</p></div><div class="notice info" style="margin-top:14px">Plugin permissions are enforced by the existing execution engine; this dashboard does not request or grant permissions.</div></section>`;
+  const cards = state.plugins.map((plugin) => `<article class="card"><div class="card-header"><div><h2>${esc(plugin.displayName)}</h2><p class="card-subtitle">${esc(plugin.description)}</p></div><span class="status completed">Registered</span></div><p class="small-text">ID: <code>${esc(plugin.id)}</code> · Version ${esc(plugin.version)}</p><div class="table-wrap"><table><thead><tr><th>Action</th><th>Description</th><th>Approval</th></tr></thead><tbody>${plugin.actions.map((action) => `<tr><td><code>${esc(plugin.id)}.${esc(action.id)}</code></td><td>${esc(action.description)}</td><td>${action.approvalPolicy === "always" ? "Required" : "Not required"}</td></tr>`).join("")}</tbody></table></div></article>`).join("");
+  return `${pageHeading("Integrations", "Discover the native plugins and actions currently registered by the server.")}${loadingOrError()}${cards || `<section class="card"><div class="empty-state"><strong>No native plugins are registered</strong><p>Register a trusted server-side plugin before it can be used in workflows.</p></div></section>`}<div class="notice info" style="margin-top:14px">Only server-registered actions are available. API keys and third-party credentials must never be entered into the workflow builder.</div>`;
 }
 
 function providersPage(): string {
@@ -607,6 +629,16 @@ root?.addEventListener("change", (event) => {
   ) {
     syncStepInputs();
     render();
+  }
+  if (
+    target instanceof HTMLSelectElement &&
+    target.dataset.key === "pluginId"
+  ) {
+    syncStepInputs();
+    const index = Number(target.dataset.step);
+    if (state.draftSteps[index]) state.draftSteps[index].actionId = "";
+    render();
+    return;
   }
   if (
     target instanceof HTMLInputElement ||

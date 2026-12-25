@@ -8,10 +8,7 @@ import { Hono } from "hono";
 import { createWorkflowQueueHandler } from "./queue";
 import { pluginRegistry } from "./workflows";
 import { createAuthApi } from "./auth-api";
-import {
-  handleTelegramUpdate,
-  processDueScheduledTriggers,
-} from "./triggers";
+import { handleTelegramUpdate, processDueScheduledTriggers } from "./triggers";
 import {
   correlationId,
   corsHeaders,

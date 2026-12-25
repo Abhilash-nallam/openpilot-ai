@@ -158,9 +158,23 @@ export async function handleWebhookEvent(
         error: error instanceof Error ? error.message : "unknown_error",
       }),
     );
+    const message = error instanceof Error ? error.message : "";
+    const safeReason =
+      message === "Workflow was not found." ||
+      message === "Workflow definition is invalid." ||
+      message === "Stored workflow definition is invalid." ||
+      message === "Workflow run could not be created." ||
+      message === "Workflow run was not found." ||
+      message === "Workflow execution context is invalid." ||
+      message === "Workflow bindings are unavailable."
+        ? message
+        : message.startsWith('Unknown action "') ||
+            message.startsWith("Input for step ")
+          ? message
+          : "The workflow could not be queued.";
     return {
       status: 500,
-      body: { error: "workflow_dispatch_failed" },
+      body: { error: "workflow_dispatch_failed", reason: safeReason },
     };
   }
 }

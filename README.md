@@ -1,5 +1,8 @@
 # OpenPilot AI
 
+![Uploading Neon Event-X Calendar Icon.png…]()
+
+
 OpenPilot AI is a Cloudflare-first foundation for tenant-scoped AI automation.
 It includes deterministic AI planning, validated native plugins, a D1-backed
 durable workflow engine, Queue/outbox execution, authentication, workspaces,

@@ -17,6 +17,7 @@ interface TriggerRow {
   interval_minutes: number | null;
   next_run_at: string | null;
 }
+type TriggerOwner = Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id">;
 const eventNamePattern = /^[a-z][a-z0-9_.:-]{1,99}$/;
 
 export function validateEventName(value: unknown): value is string {
@@ -25,8 +26,9 @@ export function validateEventName(value: unknown): value is string {
 
 export async function createTriggerRun(
   env: TriggerEnvironment,
-  trigger: Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id">,
+  trigger: TriggerOwner,
   eventId: string,
+  eventPayload: Readonly<Record<string, unknown>> = {},
 ): Promise<void> {
   if (!env.DB || !env.WORKFLOW_QUEUE) throw new Error("Workflow bindings are unavailable.");
   await createDurableWorkflow({
@@ -37,7 +39,8 @@ export async function createTriggerRun(
     userId: trigger.created_by_user_id,
     requestId: `trigger:${trigger.id}`,
     workflowId: trigger.workflow_id,
-    idempotencyKey: `trigger:${trigger.id}:${eventId}`,\n    eventPayload,
+    idempotencyKey: `trigger:${trigger.id}:${eventId}`,
+    eventPayload,
   });
 }
 
@@ -55,16 +58,16 @@ export async function dispatchNamedEvent(
     `SELECT id, tenant_id, workflow_id, created_by_user_id
      FROM workflow_triggers
      WHERE tenant_id = ? AND trigger_type = ? AND event_name = ? AND enabled = 1`,
-  ).bind(tenantId, triggerType, eventName).all<Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id">>();
+  ).bind(tenantId, triggerType, eventName).all<TriggerOwner>();
   let started = 0;
   for (const trigger of rows.results) {
     await createTriggerRun(env, trigger, eventId, payload);
+    const now = new Date().toISOString();
     await env.DB.prepare(
       "UPDATE workflow_triggers SET last_fired_at = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
-    ).bind(new Date().toISOString(), new Date().toISOString(), tenantId, trigger.id).run();
+    ).bind(now, now, tenantId, trigger.id).run();
     started += 1;
   }
-  void payload;
   return started;
 }
 
@@ -79,7 +82,7 @@ export async function handleWebhookEvent(
   const trigger = await env.DB.prepare(
     `SELECT id, tenant_id, workflow_id, created_by_user_id, secret_hash
      FROM workflow_triggers WHERE id = ? AND trigger_type = 'webhook' AND enabled = 1`,
-  ).bind(triggerId).first<Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id" | "secret_hash">>();
+  ).bind(triggerId).first<TriggerOwner & { secret_hash: string | null }>();
   if (!trigger?.secret_hash || !(await constantTimeEqual(await sha256(token), trigger.secret_hash))) {
     return { status: 401, body: { error: "unauthorized" } };
   }
@@ -88,10 +91,16 @@ export async function handleWebhookEvent(
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     return { status: 400, body: { error: "invalid_event_payload" } };
   }
+  const body = payload as Record<string, unknown>;
+  const eventName = typeof body.event === "string" ? body.event : typeof body.type === "string" ? body.type : null;
+  const configured = await env.DB.prepare("SELECT event_name FROM workflow_triggers WHERE id = ?").bind(triggerId).first<{ event_name: string | null }>();
+  if (eventName && configured?.event_name && eventName !== configured.event_name) {
+    return { status: 202, body: { accepted: true, ignored: true } };
+  }
   const eventId = request.headers.get("Idempotency-Key")?.trim() || crypto.randomUUID();
   if (eventId.length > 200) return { status: 400, body: { error: "invalid_idempotency_key" } };
   try {
-    await createTriggerRun(env, trigger, eventId);
+    await createTriggerRun(env, trigger, eventId, body);
     const now = new Date().toISOString();
     await env.DB.prepare("UPDATE workflow_triggers SET last_fired_at = ?, updated_at = ? WHERE id = ?")
       .bind(now, now, triggerId).run();
@@ -103,8 +112,7 @@ export async function handleWebhookEvent(
 
 export async function processDueScheduledTriggers(env: TriggerEnvironment, limit = 50): Promise<number> {
   if (!env.DB || !env.WORKFLOW_QUEUE) return 0;
-  const now = new Date();
-  const nowIso = now.toISOString();
+  const nowIso = new Date().toISOString();
   const due = await env.DB.prepare(
     `SELECT id, tenant_id, workflow_id, created_by_user_id, interval_minutes, next_run_at
      FROM workflow_triggers
@@ -127,7 +135,6 @@ export async function processDueScheduledTriggers(env: TriggerEnvironment, limit
       await createTriggerRun(env, trigger, `schedule:${scheduledFor}`, { scheduledFor, triggerId: trigger.id });
       started += 1;
     } catch {
-      // Keep the schedule advanced; durable workflow creation is idempotent and the next tick retries only future intervals.
       await env.DB.prepare(
         "UPDATE workflow_triggers SET last_fired_at = NULL WHERE id = ? AND last_fired_at = ?",
       ).bind(trigger.id, nowIso).run();

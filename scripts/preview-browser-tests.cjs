@@ -209,9 +209,11 @@ async function main() {
       .getByRole("heading", { name: "Workflow builder", exact: true })
       .waitFor();
     await page.getByLabel("Workflow name").fill(workflowName);
-    await page.getByLabel("Plugin ID").fill("preview-test-plugin");
-    await page.getByLabel("Action ID").fill("previewTestAction");
-    await page.getByLabel("Action input (JSON object)").fill("{}");
+    await page.getByLabel("Plugin").selectOption("utility");
+    await page.getByLabel("Action").selectOption("echo");
+    await page
+      .getByLabel("Action input (JSON object)")
+      .fill(JSON.stringify({ message: "preview browser test" }));
     await page.getByRole("button", { name: "Save workflow" }).click();
     await page.getByText(`Workflow “${workflowName}” created.`).waitFor();
     await page.getByRole("button", { name: workflowName }).click();
@@ -219,8 +221,8 @@ async function main() {
       .getByRole("heading", { name: workflowName, exact: true })
       .waitFor();
     assert.ok(
-      await page.getByRole("button", { name: "Run workflow" }).isDisabled(),
-      "Run must remain disabled while the backend has no registered actions.",
+      await page.getByRole("button", { name: "Run workflow" }).isEnabled(),
+      "Run should be enabled for the registered utility.echo action.",
     );
     await page.getByText("No executions recorded").waitFor();
 

@@ -209,13 +209,37 @@ async function main() {
       .getByRole("heading", { name: "Workflow builder", exact: true })
       .waitFor();
     await page.getByLabel("Workflow name").fill(workflowName);
-    await page.getByLabel("Plugin").selectOption("utility");
-    await page.getByLabel("Action", { exact: true }).selectOption("echo");
+    const pluginSelect = page.getByLabel("Plugin", { exact: true });
+    await pluginSelect.locator('option[value="utility"]').waitFor();
+    await pluginSelect.selectOption("utility");
+    const actionSelect = page.getByLabel("Action", { exact: true });
+    await actionSelect.locator('option[value="echo"]').waitFor();
+    await actionSelect.selectOption("echo");
     await page
       .getByLabel("Action input (JSON object)")
       .fill(JSON.stringify({ message: "preview browser test" }));
+    await page.getByRole("button", { name: "Validate definition" }).click();
+    await page
+      .locator("#builder-validation .notice.success")
+      .waitFor({ timeout: 5000 });
+    const workflowCreateResponse = page.waitForResponse((candidate) => {
+      const url = new URL(candidate.url());
+      return (
+        candidate.request().method() === "POST" &&
+        url.pathname === "/workflows" &&
+        url.origin === new URL(baseUrl).origin
+      );
+    });
     await page.getByRole("button", { name: "Save workflow" }).click();
+    const createdWorkflow = await workflowCreateResponse;
+    const workflowPayload = await createdWorkflow.json().catch(() => ({}));
+    assert.equal(
+      createdWorkflow.status(),
+      201,
+      `Workflow creation should succeed (HTTP ${createdWorkflow.status()}: ${safeText(JSON.stringify(workflowPayload))}).`,
+    );
     await page.getByText(`Workflow “${workflowName}” created.`).waitFor();
+    await page.getByText(workflowName, { exact: true }).waitFor();
     await page.getByRole("button", { name: workflowName }).click();
     await page
       .getByRole("heading", { name: workflowName, exact: true })

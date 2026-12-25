@@ -183,7 +183,12 @@ async function main() {
       await page.locator(".sidebar.open").count(),
       "Mobile navigation should open.",
     );
-    await page.getByRole("button", { name: "Workspace", exact: true }).click();
+    const mobileWorkspaceNav = page.locator(
+      '.sidebar.open [data-page="workspace"]',
+    );
+    await mobileWorkspaceNav.waitFor({ state: "visible" });
+    await mobileWorkspaceNav.scrollIntoViewIfNeeded();
+    await mobileWorkspaceNav.click();
     await page
       .getByRole("heading", { name: "Workspace", exact: true })
       .waitFor();

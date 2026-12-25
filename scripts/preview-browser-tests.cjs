@@ -266,7 +266,8 @@ async function main() {
       );
     }
     if (workflowOutcome === "timeout") {
-      const formState = await page.locator('form[data-form="workflow-create"]')
+      const formState = await page
+        .locator('form[data-form="workflow-create"]')
         .evaluate((form) => ({
           valid: form.checkValidity(),
           invalidFields: Array.from(form.querySelectorAll(":invalid")).map(

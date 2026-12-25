@@ -23,4 +23,4 @@ jobs:
             --header "Authorization: Bearer $WEBHOOK_SECRET" \
             --header "Content-Type: application/json" \
             --header "Idempotency-Key: github-${{ github.run_id }}" \
-            --data '{"event":"message.received","message":"Hello OpenPilot AI!","source":"github-actions"}'
+            --data '{"event":"message.received","message":"Webhook diagnostic event","source":"github-actions"}'

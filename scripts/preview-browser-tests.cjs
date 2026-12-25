@@ -229,7 +229,6 @@ async function main() {
     await page
       .getByRole("heading", { name: "Workflow builder", exact: true })
       .waitFor();
-    await page.getByLabel("Workflow name").fill(workflowName);
     const pluginSelect = page.getByLabel("Plugin", { exact: true });
     await pluginSelect
       .locator('option[value="utility"]')
@@ -240,6 +239,7 @@ async function main() {
       .locator('option[value="echo"]')
       .waitFor({ state: "attached" });
     await actionSelect.selectOption("echo");
+    await page.getByLabel("Workflow name").fill(workflowName);
     await page
       .getByLabel("Action input (JSON object)")
       .fill(JSON.stringify({ message: "preview browser test" }));

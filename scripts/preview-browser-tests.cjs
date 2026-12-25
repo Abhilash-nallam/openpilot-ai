@@ -257,11 +257,32 @@ async function main() {
         .locator(".notice.error")
         .waitFor()
         .then(() => "error"),
+      new Promise((resolve) => setTimeout(() => resolve("timeout"), 5000)),
     ]);
     if (workflowOutcome === "error") {
       const errorText = await page.locator(".notice.error").allTextContents();
       throw new Error(
         `Workflow creation failed: ${safeText(errorText.join(" | "))}`,
+      );
+    }
+    if (workflowOutcome === "timeout") {
+      const formState = await page.locator('form[data-form="workflow-create"]')
+        .evaluate((form) => ({
+          valid: form.checkValidity(),
+          invalidFields: Array.from(form.querySelectorAll(":invalid")).map(
+            (field) => ({
+              name: field.getAttribute("name"),
+              id: field.id,
+              value: field.value,
+            }),
+          ),
+        }));
+      const pageText = await page.locator("body").innerText();
+      throw new Error(
+        `Workflow save did not navigate: ${JSON.stringify({
+          formState,
+          pageText: safeText(pageText),
+        })}`,
       );
     }
     await page.getByText(workflowName, { exact: true }).waitFor();

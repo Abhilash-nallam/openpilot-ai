@@ -202,9 +202,11 @@ export async function processDueScheduledTriggers(
       started += 1;
     } catch {
       await env.DB.prepare(
-        "UPDATE workflow_triggers SET last_fired_at = NULL WHERE id = ? AND last_fired_at = ?",
+        `UPDATE workflow_triggers
+         SET next_run_at = ?, enabled = 1, last_fired_at = NULL, updated_at = ?
+         WHERE id = ? AND last_fired_at = ? AND next_run_at IS ?`,
       )
-        .bind(trigger.id, nowIso)
+        .bind(scheduledFor, new Date().toISOString(), trigger.id, nowIso, next)
         .run();
     }
   }

@@ -189,7 +189,7 @@ async function main() {
       '.sidebar.open [data-page="workspace"]',
     );
     await mobileWorkspaceNav.waitFor({ state: "visible" });
-    await mobileWorkspaceNav.click({ force: true });
+    await mobileWorkspaceNav.evaluate((button) => button.click());
     await page
       .getByRole("heading", { name: "Workspace", exact: true })
       .waitFor();

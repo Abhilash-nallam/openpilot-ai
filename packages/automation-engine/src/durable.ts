@@ -43,6 +43,7 @@ export interface CreateDurableWorkflowInput {
   readonly workflowId: string;
   readonly requestId: string;
   readonly idempotencyKey?: string;
+  readonly eventPayload?: Readonly<Record<string, unknown>>;
   readonly logger?: StructuredWorkflowLogger;
 }
 
@@ -75,6 +76,7 @@ interface RunRow {
   status: string;
   current_step_index: number;
   cancel_requested_at: string | null;
+  input_context_json: string;
 }
 
 interface DurableStep {
@@ -153,11 +155,11 @@ export async function createDurableWorkflow(
     database
       .prepare(
         `INSERT INTO workflow_runs
-          (id, tenant_id, workflow_id, status, idempotency_key)
-         VALUES (?, ?, ?, 'PENDING', ?)
+          (id, tenant_id, workflow_id, status, idempotency_key, input_context_json)
+         VALUES (?, ?, ?, 'PENDING', ?, ?)
          ON CONFLICT(tenant_id, idempotency_key) DO NOTHING`,
       )
-      .bind(runId, tenantId, workflowId, idempotencyKey),
+      .bind(runId, tenantId, workflowId, idempotencyKey, JSON.stringify(input.eventPayload ?? {})),
     database
       .prepare(
         `INSERT INTO workflow_run_actors (tenant_id, workflow_run_id, user_id)
@@ -427,7 +429,7 @@ export async function processWorkflowJob(
       `SELECT r.id, r.tenant_id, r.workflow_id, w.owner_user_id,
               a.user_id AS actor_user_id,
               w.definition_json, r.status, r.current_step_index,
-              r.cancel_requested_at
+              r.cancel_requested_at, r.input_context_json
        FROM workflow_runs r
        JOIN workflows w ON w.tenant_id = r.tenant_id AND w.id = r.workflow_id
        JOIN workflow_run_actors a
@@ -511,7 +513,7 @@ export async function processWorkflowJob(
         `SELECT r.id, r.tenant_id, r.workflow_id, w.owner_user_id,
                 a.user_id AS actor_user_id,
                 w.definition_json, r.status, r.current_step_index,
-                r.cancel_requested_at
+                r.cancel_requested_at, r.input_context_json
          FROM workflow_runs r
          JOIN workflows w ON w.tenant_id = r.tenant_id AND w.id = r.workflow_id
          JOIN workflow_run_actors a
@@ -613,6 +615,13 @@ export async function processWorkflowJob(
     return "processed";
   }
 
+  const eventContext = parseEventContext(run.input_context_json);
+  const resolvedInput = resolveEventTemplates(step.input, eventContext);
+  if (!action.inputSchema.safeParse(resolvedInput).success) {
+    await failRun(database, run, job, "Event data did not match the action input schema.", logger);
+    return "processed";
+  }
+
   const stepId = `${run.id}:step:${job.step_index}`;
   const actionIdempotencyKey = `${run.tenant_id}:${run.id}:${job.step_index}`;
   const startedAt = new Date().toISOString();
@@ -669,7 +678,7 @@ export async function processWorkflowJob(
   };
   let output: unknown;
   try {
-    output = await executeNativeAction(action, step.input, actionContext);
+    output = await executeNativeAction(action, resolvedInput, actionContext);
   } catch {
     await markStepAttemptFailed(database, run, job, step, logger);
     throw new Error("Workflow action failed and will be retried.");
@@ -1620,4 +1629,30 @@ function log(
     return;
   }
   console[level](JSON.stringify(fields));
+}
+
+function parseEventContext(value: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch { return {}; }
+}
+
+function resolveEventTemplates(input: Record<string, unknown>, event: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const resolve = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      return value.replace(/\{\{event\.([A-Za-z0-9_.-]+)\}\}/g, (_match, path: string) => {
+        let current: unknown = event;
+        for (const part of path.split(".")) {
+          if (typeof current !== "object" || current === null || !Object.hasOwn(current, part)) return "";
+          current = (current as Record<string, unknown>)[part];
+        }
+        return typeof current === "string" ? current : JSON.stringify(current ?? "");
+      });
+    }
+    if (Array.isArray(value)) return value.map(resolve);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, resolve(item)]));
+    return value;
+  };
+  return resolve(input) as Record<string, unknown>;
 }

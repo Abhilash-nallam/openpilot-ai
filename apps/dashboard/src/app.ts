@@ -747,7 +747,10 @@ root?.addEventListener("click", async (event) => {
       await navigator.clipboard.writeText(value);
       showNotice(copyTriggerUrl ? "Webhook URL copied." : "Trigger ID copied.");
     } catch {
-      showNotice("Clipboard access was blocked. Select and copy the trigger ID shown in the table.", "error");
+      showNotice(
+        "Clipboard access was blocked. Select and copy the trigger ID shown in the table.",
+        "error",
+      );
     }
     return;
   }

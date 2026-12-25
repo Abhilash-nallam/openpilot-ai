@@ -1,0 +1,42 @@
+name: Format Telegram API files
+
+on:
+  push:
+    branches:
+      - feature/core-foundation
+    paths:
+      - ".github/workflows/format-telegram-files.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/core-foundation
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format files with repository Prettier
+        run: pnpm exec prettier --write apps/api/src/index.ts apps/api/src/triggers.ts
+      - name: Commit formatting only when changed
+        run: |
+          if git diff --quiet -- apps/api/src/index.ts apps/api/src/triggers.ts; then
+            echo "Files already formatted"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/api/src/index.ts apps/api/src/triggers.ts
+          git commit -m "fix: apply repository formatting to Telegram handlers"
+          git push origin HEAD:feature/core-foundation

@@ -847,7 +847,7 @@ export function createAuthApi(queue: unknown) {
     );
     return context.json(
       result.body,
-      result.status as 200 | 202 | 400 | 401 | 404 | 503,
+      result.status as 200 | 202 | 400 | 401 | 404 | 500 | 503,
     );
   });
 

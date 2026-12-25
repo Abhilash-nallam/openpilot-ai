@@ -25,7 +25,12 @@ import {
 } from "@openpilot/automation-engine/durable";
 import { enqueueWorkflowRun, pluginRegistry } from "./workflows";
 import { WorkflowDefinitionSchema } from "@openpilot/automation-engine";
-import { createWebhookSecret, dispatchNamedEvent, handleWebhookEvent, validateEventName } from "./triggers";
+import {
+  createWebhookSecret,
+  dispatchNamedEvent,
+  handleWebhookEvent,
+  validateEventName,
+} from "./triggers";
 
 export function createAuthApi(queue: unknown) {
   const app = new Hono<{
@@ -682,30 +687,51 @@ export function createAuthApi(queue: unknown) {
 
   app.get("/triggers", async (context) => {
     const tenantId = requestedTenant(context.req.raw);
-    const actor = await requireTenantActor(context.req.raw, context.env, tenantId, ["owner", "admin", "member"], "workflow:read");
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      tenantId,
+      ["owner", "admin", "member"],
+      "workflow:read",
+    );
     if (!actor) return context.json({ error: "forbidden" }, 403);
     const rows = await context.env.DB?.prepare(
       `SELECT id, workflow_id, trigger_type, event_name, interval_minutes, next_run_at,
               enabled, last_fired_at, created_at
        FROM workflow_triggers WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100`,
-    ).bind(actor.tenantId).all();
+    )
+      .bind(actor.tenantId)
+      .all();
     return context.json({ triggers: rows?.results ?? [] });
   });
 
   app.post("/triggers", async (context) => {
     const tenantId = requestedTenant(context.req.raw);
-    const actor = await requireTenantActor(context.req.raw, context.env, tenantId, ["owner", "admin", "member"], "workflow:execute");
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      tenantId,
+      ["owner", "admin", "member"],
+      "workflow:execute",
+    );
     if (!actor) return context.json({ error: "forbidden" }, 403);
-    if (!context.env.DB) return context.json({ error: "database_unavailable" }, 503);
+    if (!context.env.DB)
+      return context.json({ error: "database_unavailable" }, 503);
     const body = await safeJson(context.req.raw);
-    const workflowId = typeof body.workflowId === "string" ? body.workflowId : "";
+    const workflowId =
+      typeof body.workflowId === "string" ? body.workflowId : "";
     const triggerType = body.triggerType;
-    if (!workflowId || !["webhook", "schedule", "app_event"].includes(triggerType)) {
+    if (
+      !workflowId ||
+      !["webhook", "schedule", "app_event"].includes(triggerType)
+    ) {
       return context.json({ error: "invalid_trigger" }, 400);
     }
     const workflow = await context.env.DB.prepare(
       "SELECT id FROM workflows WHERE tenant_id = ? AND id = ?",
-    ).bind(actor.tenantId, workflowId).first<{ id: string }>();
+    )
+      .bind(actor.tenantId, workflowId)
+      .first<{ id: string }>();
     if (!workflow) return context.json({ error: "workflow_not_found" }, 404);
 
     const id = crypto.randomUUID();
@@ -717,17 +743,28 @@ export function createAuthApi(queue: unknown) {
     let secretHash: string | null = null;
     if (triggerType === "webhook" || triggerType === "app_event") {
       eventName = body.eventName;
-      if (!validateEventName(eventName)) return context.json({ error: "invalid_event_name" }, 400);
+      if (!validateEventName(eventName))
+        return context.json({ error: "invalid_event_name" }, 400);
     }
     if (triggerType === "webhook") {
       secret = createWebhookSecret();
       secretHash = await sha256(secret);
     }
     if (triggerType === "schedule") {
-      if (Number.isInteger(body.intervalMinutes) && body.intervalMinutes >= 1 && body.intervalMinutes <= 525600) {
+      if (
+        Number.isInteger(body.intervalMinutes) &&
+        body.intervalMinutes >= 1 &&
+        body.intervalMinutes <= 525600
+      ) {
         intervalMinutes = body.intervalMinutes;
-        nextRunAt = new Date(Date.now() + intervalMinutes * 60_000).toISOString();
-      } else if (typeof body.runAt === "string" && Number.isFinite(Date.parse(body.runAt)) && Date.parse(body.runAt) > Date.now()) {
+        nextRunAt = new Date(
+          Date.now() + intervalMinutes * 60_000,
+        ).toISOString();
+      } else if (
+        typeof body.runAt === "string" &&
+        Number.isFinite(Date.parse(body.runAt)) &&
+        Date.parse(body.runAt) > Date.now()
+      ) {
         nextRunAt = new Date(body.runAt).toISOString();
       } else {
         return context.json({ error: "invalid_schedule" }, 400);
@@ -738,49 +775,117 @@ export function createAuthApi(queue: unknown) {
        (id, tenant_id, workflow_id, created_by_user_id, trigger_type, event_name,
         secret_hash, interval_minutes, next_run_at, enabled, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    ).bind(id, actor.tenantId, workflowId, actor.userId, triggerType, eventName,
-      secretHash, intervalMinutes, nextRunAt, now, now).run();
+    )
+      .bind(
+        id,
+        actor.tenantId,
+        workflowId,
+        actor.userId,
+        triggerType,
+        eventName,
+        secretHash,
+        intervalMinutes,
+        nextRunAt,
+        now,
+        now,
+      )
+      .run();
     await audit(context.env, {
-      tenantId: actor.tenantId, userId: actor.userId, actorType: actor.actorType,
-      action: "workflow.trigger.create", resourceType: "workflow_trigger",
-      resourceId: id, requestId: context.get("requestId"), outcome: "success",
+      tenantId: actor.tenantId,
+      userId: actor.userId,
+      actorType: actor.actorType,
+      action: "workflow.trigger.create",
+      resourceType: "workflow_trigger",
+      resourceId: id,
+      requestId: context.get("requestId"),
+      outcome: "success",
       details: { trigger_type: triggerType, workflow_id: workflowId },
     });
-    return context.json({
-      id, workflowId, triggerType, eventName, intervalMinutes, nextRunAt,
-      enabled: true,
-      ...(secret ? { webhookUrl: `/events/webhooks/${id}`, webhookSecret: secret } : {}),
-    }, 201);
+    return context.json(
+      {
+        id,
+        workflowId,
+        triggerType,
+        eventName,
+        intervalMinutes,
+        nextRunAt,
+        enabled: true,
+        ...(secret
+          ? { webhookUrl: `/events/webhooks/${id}`, webhookSecret: secret }
+          : {}),
+      },
+      201,
+    );
   });
 
   app.delete("/triggers/:triggerId", async (context) => {
     const tenantId = requestedTenant(context.req.raw);
-    const actor = await requireTenantActor(context.req.raw, context.env, tenantId, ["owner", "admin", "member"], "workflow:execute");
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      tenantId,
+      ["owner", "admin", "member"],
+      "workflow:execute",
+    );
     if (!actor) return context.json({ error: "forbidden" }, 403);
     const result = await context.env.DB?.prepare(
       "DELETE FROM workflow_triggers WHERE tenant_id = ? AND id = ?",
-    ).bind(actor.tenantId, context.req.param("triggerId")).run();
-    if (!result?.meta.changes) return context.json({ error: "trigger_not_found" }, 404);
+    )
+      .bind(actor.tenantId, context.req.param("triggerId"))
+      .run();
+    if (!result?.meta.changes)
+      return context.json({ error: "trigger_not_found" }, 404);
     return context.json({ ok: true });
   });
 
   app.post("/events/webhooks/:triggerId", async (context) => {
-    const result = await handleWebhookEvent(context.env, context.req.param("triggerId"), context.req.raw);
-    return context.json(result.body, result.status as 200 | 202 | 400 | 401 | 404 | 503);
+    const result = await handleWebhookEvent(
+      context.env,
+      context.req.param("triggerId"),
+      context.req.raw,
+    );
+    return context.json(
+      result.body,
+      result.status as 200 | 202 | 400 | 401 | 404 | 503,
+    );
   });
 
   app.post("/events/ingest", async (context) => {
     const tenantId = requestedTenant(context.req.raw);
-    const actor = await requireTenantActor(context.req.raw, context.env, tenantId, ["owner", "admin", "member"], "workflow:execute");
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      tenantId,
+      ["owner", "admin", "member"],
+      "workflow:execute",
+    );
     if (!actor) return context.json({ error: "forbidden" }, 403);
-    if (!context.env.DB || !(context.env as any).WORKFLOW_QUEUE) return context.json({ error: "workflow_bindings_unavailable" }, 503);
+    if (!context.env.DB || !(context.env as any).WORKFLOW_QUEUE)
+      return context.json({ error: "workflow_bindings_unavailable" }, 503);
     const body = await safeJson(context.req.raw);
-    if (!validateEventName(body.eventName)) return context.json({ error: "invalid_event_name" }, 400);
+    if (!validateEventName(body.eventName))
+      return context.json({ error: "invalid_event_name" }, 400);
     try {
-      const eventId = typeof body.eventId === "string" && body.eventId.length <= 200 ? body.eventId : crypto.randomUUID();
-      const count = await dispatchNamedEvent(context.env, actor.tenantId, body.eventName, eventId,
-        body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {}, "app_event");
-      return context.json({ accepted: true, matchedTriggers: count, eventId }, 202);
+      const eventId =
+        typeof body.eventId === "string" && body.eventId.length <= 200
+          ? body.eventId
+          : crypto.randomUUID();
+      const count = await dispatchNamedEvent(
+        context.env,
+        actor.tenantId,
+        body.eventName,
+        eventId,
+        body.payload &&
+          typeof body.payload === "object" &&
+          !Array.isArray(body.payload)
+          ? body.payload
+          : {},
+        "app_event",
+      );
+      return context.json(
+        { accepted: true, matchedTriggers: count, eventId },
+        202,
+      );
     } catch {
       return context.json({ error: "event_dispatch_failed" }, 503);
     }

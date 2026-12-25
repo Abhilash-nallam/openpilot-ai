@@ -159,7 +159,13 @@ export async function createDurableWorkflow(
          VALUES (?, ?, ?, 'PENDING', ?, ?)
          ON CONFLICT(tenant_id, idempotency_key) DO NOTHING`,
       )
-      .bind(runId, tenantId, workflowId, idempotencyKey, JSON.stringify(input.eventPayload ?? {})),
+      .bind(
+        runId,
+        tenantId,
+        workflowId,
+        idempotencyKey,
+        JSON.stringify(input.eventPayload ?? {}),
+      ),
     database
       .prepare(
         `INSERT INTO workflow_run_actors (tenant_id, workflow_run_id, user_id)
@@ -618,7 +624,13 @@ export async function processWorkflowJob(
   const eventContext = parseEventContext(run.input_context_json);
   const resolvedInput = resolveEventTemplates(step.input, eventContext);
   if (!action.inputSchema.safeParse(resolvedInput).success) {
-    await failRun(database, run, job, "Event data did not match the action input schema.", logger);
+    await failRun(
+      database,
+      run,
+      job,
+      "Event data did not match the action input schema.",
+      logger,
+    );
     return "processed";
   }
 
@@ -1634,24 +1646,47 @@ function log(
 function parseEventContext(value: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(value);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-  } catch { return {}; }
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
 }
 
-function resolveEventTemplates(input: Record<string, unknown>, event: Readonly<Record<string, unknown>>): Record<string, unknown> {
+function resolveEventTemplates(
+  input: Record<string, unknown>,
+  event: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
   const resolve = (value: unknown): unknown => {
     if (typeof value === "string") {
-      return value.replace(/\{\{event\.([A-Za-z0-9_.-]+)\}\}/g, (_match, path: string) => {
-        let current: unknown = event;
-        for (const part of path.split(".")) {
-          if (typeof current !== "object" || current === null || !Object.hasOwn(current, part)) return "";
-          current = (current as Record<string, unknown>)[part];
-        }
-        return typeof current === "string" ? current : JSON.stringify(current ?? "");
-      });
+      return value.replace(
+        /\{\{event\.([A-Za-z0-9_.-]+)\}\}/g,
+        (_match, path: string) => {
+          let current: unknown = event;
+          for (const part of path.split(".")) {
+            if (
+              typeof current !== "object" ||
+              current === null ||
+              !Object.hasOwn(current, part)
+            )
+              return "";
+            current = (current as Record<string, unknown>)[part];
+          }
+          return typeof current === "string"
+            ? current
+            : JSON.stringify(current ?? "");
+        },
+      );
     }
     if (Array.isArray(value)) return value.map(resolve);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, resolve(item)]));
+    if (value && typeof value === "object")
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+          key,
+          resolve(item),
+        ]),
+      );
     return value;
   };
   return resolve(input) as Record<string, unknown>;

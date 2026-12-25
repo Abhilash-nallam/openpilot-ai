@@ -3,7 +3,9 @@ import { z } from "zod";
 
 // Pure local actions: no external credentials, network access, or side effects.
 // The durable engine handles approval pauses and resumption.
-const messageSchema = z.object({ message: z.string().min(1).max(10000) }).strict();
+const messageSchema = z
+  .object({ message: z.string().min(1).max(10000) })
+  .strict();
 const resultSchema = z.object({ message: z.string() }).strict();
 
 export const utilityPlugin: NativePlugin = {
@@ -26,7 +28,8 @@ export const utilityPlugin: NativePlugin = {
     },
     {
       id: "requestApproval",
-      description: "Pause for an owner or admin decision, then return the message.",
+      description:
+        "Pause for an owner or admin decision, then return the message.",
       inputSchema: messageSchema,
       outputSchema: resultSchema,
       requiredPermissions: [],

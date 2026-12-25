@@ -18,7 +18,17 @@ interface PluginInfo {
     approvalPolicy: "never" | "always";
   }[];
 }
-interface Trigger { id: string; workflow_id: string; trigger_type: "webhook" | "schedule" | "app_event"; event_name: string | null; interval_minutes: number | null; next_run_at: string | null; enabled: number; last_fired_at: string | null; created_at: string; }
+interface Trigger {
+  id: string;
+  workflow_id: string;
+  trigger_type: "webhook" | "schedule" | "app_event";
+  event_name: string | null;
+  interval_minutes: number | null;
+  next_run_at: string | null;
+  enabled: number;
+  last_fired_at: string | null;
+  created_at: string;
+}
 interface User {
   id: string;
   email: string;
@@ -287,7 +297,9 @@ async function loadPageData(): Promise<void> {
       state.workflows = response.workflows;
     }
     if (state.page === "triggers") {
-      const response = await api<{ triggers: Trigger[] }>("/triggers", { tenantId: state.tenantId });
+      const response = await api<{ triggers: Trigger[] }>("/triggers", {
+        tenantId: state.tenantId,
+      });
       state.triggers = response.triggers;
     }
     if (["integrations", "builder"].includes(state.page)) {
@@ -452,7 +464,9 @@ function stepEditor(step: WorkflowStepDefinition, index: number): string {
 }
 
 function triggersPage(): string {
-  const rows = state.triggers.length ? `<div class="table-wrap"><table><thead><tr><th>Workflow</th><th>Type</th><th>Event / schedule</th><th>Status</th><th>Last fired</th><th></th></tr></thead><tbody>${state.triggers.map((trigger) => `<tr><td>${esc(state.workflows.find((item) => item.id === trigger.workflow_id)?.name ?? trigger.workflow_id)}</td><td>${esc(trigger.trigger_type)}</td><td>${esc(trigger.event_name ?? (trigger.interval_minutes ? `Every ${trigger.interval_minutes} min` : trigger.next_run_at ?? "One-time"))}</td><td>${trigger.enabled ? "Enabled" : "Completed"}</td><td>${date(trigger.last_fired_at)}</td><td><button class="button small danger" data-delete-trigger="${esc(trigger.id)}">Delete</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty-state"><strong>No event triggers yet</strong><p>Create a webhook, app event, or scheduled trigger for a saved workflow.</p></div>`;
+  const rows = state.triggers.length
+    ? `<div class="table-wrap"><table><thead><tr><th>Workflow</th><th>Type</th><th>Event / schedule</th><th>Status</th><th>Last fired</th><th></th></tr></thead><tbody>${state.triggers.map((trigger) => `<tr><td>${esc(state.workflows.find((item) => item.id === trigger.workflow_id)?.name ?? trigger.workflow_id)}</td><td>${esc(trigger.trigger_type)}</td><td>${esc(trigger.event_name ?? (trigger.interval_minutes ? `Every ${trigger.interval_minutes} min` : (trigger.next_run_at ?? "One-time")))}</td><td>${trigger.enabled ? "Enabled" : "Completed"}</td><td>${date(trigger.last_fired_at)}</td><td><button class="button small danger" data-delete-trigger="${esc(trigger.id)}">Delete</button></td></tr>`).join("")}</tbody></table></div>`
+    : `<div class="empty-state"><strong>No event triggers yet</strong><p>Create a webhook, app event, or scheduled trigger for a saved workflow.</p></div>`;
   return `${pageHeading("Event triggers", "Start workflows from webhooks, application events, or recurring schedules.")}${loadingOrError()}
     ${state.oneTimeWebhookSecret ? `<div class="notice success">Copy this webhook secret now. It is shown only once: <code>${esc(state.oneTimeWebhookSecret)}</code></div>` : ""}
     <div class="two-col"><section class="card"><h2>Create trigger</h2><form class="form-grid" data-form="trigger-create">
@@ -473,21 +487,33 @@ Content-Type: application/json
 
 async function deleteTrigger(id: string): Promise<void> {
   try {
-    await api(`/triggers/${encodeURIComponent(id)}`, { method: "DELETE", tenantId: state.tenantId });
+    await api(`/triggers/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      tenantId: state.tenantId,
+    });
     state.triggers = state.triggers.filter((trigger) => trigger.id !== id);
     render();
     showNotice("Trigger deleted.");
-  } catch (error) { showNotice(errorMessage(error), "error"); }
+  } catch (error) {
+    showNotice(errorMessage(error), "error");
+  }
 }
 
 async function executeWorkflow(id: string): Promise<void> {
   try {
-    const response = await api<{ id: string }> (`/workflows/${encodeURIComponent(id)}/execute`, {
-      method: "POST", tenantId: state.tenantId, body: {},
-    });
+    const response = await api<{ id: string }>(
+      `/workflows/${encodeURIComponent(id)}/execute`,
+      {
+        method: "POST",
+        tenantId: state.tenantId,
+        body: {},
+      },
+    );
     showNotice(`Workflow queued. Run ${response.id.slice(0, 8)}.`);
     await openWorkflow(id);
-  } catch (error) { showNotice(errorMessage(error), "error"); }
+  } catch (error) {
+    showNotice(errorMessage(error), "error");
+  }
 }
 
 function approvalsPage(): string {
@@ -498,7 +524,12 @@ function approvalsPage(): string {
 }
 
 function integrationsPage(): string {
-  const cards = state.plugins.map((plugin) => `<article class="card"><div class="card-header"><div><h2>${esc(plugin.displayName)}</h2><p class="card-subtitle">${esc(plugin.description)}</p></div><span class="status completed">Registered</span></div><p class="small-text">ID: <code>${esc(plugin.id)}</code> · Version ${esc(plugin.version)}</p><div class="table-wrap"><table><thead><tr><th>Action</th><th>Description</th><th>Approval</th></tr></thead><tbody>${plugin.actions.map((action) => `<tr><td><code>${esc(plugin.id)}.${esc(action.id)}</code></td><td>${esc(action.description)}</td><td>${action.approvalPolicy === "always" ? "Required" : "Not required"}</td></tr>`).join("")}</tbody></table></div></article>`).join("");
+  const cards = state.plugins
+    .map(
+      (plugin) =>
+        `<article class="card"><div class="card-header"><div><h2>${esc(plugin.displayName)}</h2><p class="card-subtitle">${esc(plugin.description)}</p></div><span class="status completed">Registered</span></div><p class="small-text">ID: <code>${esc(plugin.id)}</code> · Version ${esc(plugin.version)}</p><div class="table-wrap"><table><thead><tr><th>Action</th><th>Description</th><th>Approval</th></tr></thead><tbody>${plugin.actions.map((action) => `<tr><td><code>${esc(plugin.id)}.${esc(action.id)}</code></td><td>${esc(action.description)}</td><td>${action.approvalPolicy === "always" ? "Required" : "Not required"}</td></tr>`).join("")}</tbody></table></div></article>`,
+    )
+    .join("");
   return `${pageHeading("Integrations", "Discover the native plugins and actions currently registered by the server.")}${loadingOrError()}${cards || `<section class="card"><div class="empty-state"><strong>No native plugins are registered</strong><p>Register a trusted server-side plugin before it can be used in workflows.</p></div></section>`}<div class="notice info" style="margin-top:14px">Only server-registered actions are available. API keys and third-party credentials must never be entered into the workflow builder.</div>`;
 }
 
@@ -970,16 +1001,23 @@ root?.addEventListener("submit", async (event) => {
         workflowId: value("workflowId"),
         triggerType,
       };
-      if (triggerType === "webhook" || triggerType === "app_event") body.eventName = value("eventName");
+      if (triggerType === "webhook" || triggerType === "app_event")
+        body.eventName = value("eventName");
       if (triggerType === "schedule") {
-        if (value("intervalMinutes")) body.intervalMinutes = Number(value("intervalMinutes"));
-        else if (value("runAt")) body.runAt = new Date(value("runAt")).toISOString();
+        if (value("intervalMinutes"))
+          body.intervalMinutes = Number(value("intervalMinutes"));
+        else if (value("runAt"))
+          body.runAt = new Date(value("runAt")).toISOString();
       }
       const response = await api<{ webhookSecret?: string }>("/triggers", {
-        method: "POST", tenantId: state.tenantId, body,
+        method: "POST",
+        tenantId: state.tenantId,
+        body,
       });
       state.oneTimeWebhookSecret = response.webhookSecret;
-      const loaded = await api<{ triggers: Trigger[] }>("/triggers", { tenantId: state.tenantId });
+      const loaded = await api<{ triggers: Trigger[] }>("/triggers", {
+        tenantId: state.tenantId,
+      });
       state.triggers = loaded.triggers;
       render();
       showNotice("Event trigger created.");

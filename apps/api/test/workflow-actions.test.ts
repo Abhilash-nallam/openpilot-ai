@@ -15,17 +15,23 @@ describe("registered utility workflow actions", () => {
     const action = pluginRegistry.getAction("utility", "echo")?.action;
     expect(action?.approvalPolicy).toBe("never");
     if (!action) throw new Error("Missing echo action");
-    await expect(executeNativeAction(action, { message: "Hello" }, context))
-      .resolves.toEqual({ message: "Hello" });
-    await expect(executeNativeAction(action, { message: "" }, context))
-      .rejects.toThrow();
+    await expect(
+      executeNativeAction(action, { message: "Hello" }, context),
+    ).resolves.toEqual({ message: "Hello" });
+    await expect(
+      executeNativeAction(action, { message: "" }, context),
+    ).rejects.toThrow();
   });
 
   it("marks the approval action for a durable approval pause", () => {
-    const action = pluginRegistry.getAction("utility", "requestApproval")?.action;
+    const action = pluginRegistry.getAction(
+      "utility",
+      "requestApproval",
+    )?.action;
     expect(action?.approvalPolicy).toBe("always");
-    expect(action?.inputSchema.safeParse({ message: "Review this" }).success)
-      .toBe(true);
+    expect(
+      action?.inputSchema.safeParse({ message: "Review this" }).success,
+    ).toBe(true);
     expect(action?.inputSchema.safeParse({}).success).toBe(false);
   });
 });

@@ -131,7 +131,10 @@ const worker: ExportedHandler<Env["Bindings"], WorkflowJobMessage> = {
     executionContext.waitUntil(
       Promise.all([
         recoverExpiredWorkflowJobs(database, queue, 100),
-        processDueScheduledTriggers({ DB: database, WORKFLOW_QUEUE: queue }, 100),
+        processDueScheduledTriggers(
+          { DB: database, WORKFLOW_QUEUE: queue },
+          100,
+        ),
       ]),
     );
   },

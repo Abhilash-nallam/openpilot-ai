@@ -18,7 +18,8 @@ interface PluginInfo {
     approvalPolicy: "never" | "always";
   }[];
 }
-interface Trigger { id: string; workflow_id: string; trigger_type: "webhook" | "schedule" | "app_event"; event_name: string | null; interval_minutes: number | null; next_run_at: string | null; enabled: number; last_fired_at: string | null; created_at: string; }\ninterface User {
+interface Trigger { id: string; workflow_id: string; trigger_type: "webhook" | "schedule" | "app_event"; event_name: string | null; interval_minutes: number | null; next_run_at: string | null; enabled: number; last_fired_at: string | null; created_at: string; }
+interface User {
   id: string;
   email: string;
   display_name: string | null;

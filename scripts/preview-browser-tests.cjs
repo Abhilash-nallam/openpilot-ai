@@ -307,18 +307,21 @@ async function main() {
     const executionPayload = await executionResponse.json().catch(() => ({}));
     assert.ok(
       executionResponse.ok(),
-      `Workflow execution request failed (${executionResponse.status()}): ${JSON.stringify(executionPayload)}`,
+      `Workflow execution request failed (${executionResponse.status()}): ${JSON.stringify(
+        executionPayload,
+      )}`,
     );
     assert.ok(
       typeof executionPayload.id === "string" && executionPayload.id.length > 0,
       "The execution endpoint should return a run ID.",
     );
-    await page.getByRole("status").filter({ hasText: "Workflow queued." }).waitFor({
-      state: "visible",
-      timeout: 3000,
-    }).catch(() => {
-      // The dashboard toast is transient; the execution response is authoritative.
-    });
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Workflow queued." })
+      .waitFor({ state: "visible", timeout: 3000 })
+      .catch(() => {
+        // The dashboard toast is transient; the execution response is authoritative.
+      });
 
     let executionCompleted = false;
     for (let attempt = 0; attempt < 15; attempt += 1) {

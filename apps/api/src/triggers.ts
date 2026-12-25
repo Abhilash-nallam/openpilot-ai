@@ -1,0 +1,148 @@
+import { sha256, randomSecret } from "./auth";
+import { createDurableWorkflow, type WorkflowJobMessage } from "@openpilot/automation-engine/durable";
+import { pluginRegistry } from "./workflows";
+
+export interface TriggerEnvironment {
+  readonly DB?: D1Database;
+  readonly WORKFLOW_QUEUE?: Queue<WorkflowJobMessage>;
+}
+interface TriggerRow {
+  id: string;
+  tenant_id: string;
+  workflow_id: string;
+  created_by_user_id: string;
+  trigger_type: "webhook" | "schedule" | "app_event";
+  event_name: string | null;
+  secret_hash: string | null;
+  interval_minutes: number | null;
+  next_run_at: string | null;
+}
+const eventNamePattern = /^[a-z][a-z0-9_.:-]{1,99}$/;
+
+export function validateEventName(value: unknown): value is string {
+  return typeof value === "string" && eventNamePattern.test(value);
+}
+
+export async function createTriggerRun(
+  env: TriggerEnvironment,
+  trigger: Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id">,
+  eventId: string,
+): Promise<void> {
+  if (!env.DB || !env.WORKFLOW_QUEUE) throw new Error("Workflow bindings are unavailable.");
+  await createDurableWorkflow({
+    database: env.DB,
+    queue: env.WORKFLOW_QUEUE,
+    registry: pluginRegistry,
+    tenantId: trigger.tenant_id,
+    userId: trigger.created_by_user_id,
+    requestId: `trigger:${trigger.id}`,
+    workflowId: trigger.workflow_id,
+    idempotencyKey: `trigger:${trigger.id}:${eventId}`,
+  });
+}
+
+export async function dispatchNamedEvent(
+  env: TriggerEnvironment,
+  tenantId: string,
+  eventName: string,
+  eventId: string,
+  payload: Record<string, unknown>,
+  triggerType: "app_event",
+): Promise<number> {
+  if (!env.DB || !env.WORKFLOW_QUEUE) throw new Error("Workflow bindings are unavailable.");
+  if (!validateEventName(eventName)) throw new Error("Event name is invalid.");
+  const rows = await env.DB.prepare(
+    `SELECT id, tenant_id, workflow_id, created_by_user_id
+     FROM workflow_triggers
+     WHERE tenant_id = ? AND trigger_type = ? AND event_name = ? AND enabled = 1`,
+  ).bind(tenantId, triggerType, eventName).all<Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id">>();
+  let started = 0;
+  for (const trigger of rows.results) {
+    await createTriggerRun(env, trigger, eventId);
+    await env.DB.prepare(
+      "UPDATE workflow_triggers SET last_fired_at = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
+    ).bind(new Date().toISOString(), new Date().toISOString(), tenantId, trigger.id).run();
+    started += 1;
+  }
+  void payload;
+  return started;
+}
+
+export async function handleWebhookEvent(
+  env: TriggerEnvironment,
+  triggerId: string,
+  request: Request,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (!env.DB || !env.WORKFLOW_QUEUE) return { status: 503, body: { error: "workflow_bindings_unavailable" } };
+  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim();
+  if (!token || token.length > 256) return { status: 401, body: { error: "unauthorized" } };
+  const trigger = await env.DB.prepare(
+    `SELECT id, tenant_id, workflow_id, created_by_user_id, secret_hash
+     FROM workflow_triggers WHERE id = ? AND trigger_type = 'webhook' AND enabled = 1`,
+  ).bind(triggerId).first<Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id" | "secret_hash">>();
+  if (!trigger?.secret_hash || !(await constantTimeEqual(await sha256(token), trigger.secret_hash))) {
+    return { status: 401, body: { error: "unauthorized" } };
+  }
+  let payload: unknown;
+  try { payload = await request.json(); } catch { return { status: 400, body: { error: "invalid_json" } }; }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { status: 400, body: { error: "invalid_event_payload" } };
+  }
+  const eventId = request.headers.get("Idempotency-Key")?.trim() || crypto.randomUUID();
+  if (eventId.length > 200) return { status: 400, body: { error: "invalid_idempotency_key" } };
+  try {
+    await createTriggerRun(env, trigger, eventId);
+    const now = new Date().toISOString();
+    await env.DB.prepare("UPDATE workflow_triggers SET last_fired_at = ?, updated_at = ? WHERE id = ?")
+      .bind(now, now, triggerId).run();
+    return { status: 202, body: { accepted: true, triggerId, eventId } };
+  } catch {
+    return { status: 404, body: { error: "workflow_not_found_or_unavailable" } };
+  }
+}
+
+export async function processDueScheduledTriggers(env: TriggerEnvironment, limit = 50): Promise<number> {
+  if (!env.DB || !env.WORKFLOW_QUEUE) return 0;
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const due = await env.DB.prepare(
+    `SELECT id, tenant_id, workflow_id, created_by_user_id, interval_minutes, next_run_at
+     FROM workflow_triggers
+     WHERE enabled = 1 AND trigger_type = 'schedule' AND next_run_at <= ?
+     ORDER BY next_run_at LIMIT ?`,
+  ).bind(nowIso, Math.min(Math.max(Math.trunc(limit), 1), 100)).all<TriggerRow>();
+  let started = 0;
+  for (const trigger of due.results) {
+    const scheduledFor = trigger.next_run_at ?? nowIso;
+    const next = trigger.interval_minutes
+      ? new Date(new Date(scheduledFor).getTime() + trigger.interval_minutes * 60_000).toISOString()
+      : null;
+    const claimed = await env.DB.prepare(
+      `UPDATE workflow_triggers
+       SET next_run_at = ?, enabled = ?, last_fired_at = ?, updated_at = ?
+       WHERE id = ? AND enabled = 1 AND next_run_at = ?`,
+    ).bind(next, next === null ? 0 : 1, nowIso, nowIso, trigger.id, scheduledFor).run();
+    if (claimed.meta.changes === 0) continue;
+    try {
+      await createTriggerRun(env, trigger, `schedule:${scheduledFor}`);
+      started += 1;
+    } catch {
+      // Keep the schedule advanced; durable workflow creation is idempotent and the next tick retries only future intervals.
+      await env.DB.prepare(
+        "UPDATE workflow_triggers SET last_fired_at = NULL WHERE id = ? AND last_fired_at = ?",
+      ).bind(trigger.id, nowIso).run();
+    }
+  }
+  return started;
+}
+
+export function createWebhookSecret(): string {
+  return randomSecret(32);
+}
+
+async function constantTimeEqual(left: string, right: string): Promise<boolean> {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return difference === 0;
+}

@@ -2,6 +2,9 @@ name: Test OpenPilot Webhook
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/core-foundation
 
 jobs:
   test:

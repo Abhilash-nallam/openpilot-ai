@@ -265,7 +265,8 @@ export async function handleTelegramUpdate(
         chatId: String(chat.id),
         userId: sender?.id === undefined ? null : String(sender.id),
         username: typeof sender?.username === "string" ? sender.username : null,
-        messageId: message?.message_id === undefined ? null : String(message.message_id),
+        messageId:
+          message?.message_id === undefined ? null : String(message.message_id),
       },
     });
     const now = new Date().toISOString();
@@ -276,11 +277,13 @@ export async function handleTelegramUpdate(
       .run();
     return { status: 202, body: { ok: true, accepted: true, updateId } };
   } catch (error) {
-    console.error(JSON.stringify({
-      event: "telegram.trigger.dispatch_failed",
-      trigger_id: triggerId,
-      error: error instanceof Error ? error.message : "unknown_error",
-    }));
+    console.error(
+      JSON.stringify({
+        event: "telegram.trigger.dispatch_failed",
+        trigger_id: triggerId,
+        error: error instanceof Error ? error.message : "unknown_error",
+      }),
+    );
     return { status: 500, body: { error: "workflow_dispatch_failed" } };
   }
 }

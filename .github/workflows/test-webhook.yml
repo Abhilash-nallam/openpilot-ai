@@ -1,0 +1,20 @@
+
+name: Test OpenPilot Webhook
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send test event
+        env:
+          WEBHOOK_SECRET: ${{ secrets.OPENPILOT_WEBHOOK_SECRET }}
+        run: |
+          curl -i -X POST \
+            "https://openpilot-ai-preview.bitsresourcesr22.workers.dev/events/webhooks/0b3737a1-07f7-4bdc-ba3e-4e58782169f7" \
+            -H "Authorization: Bearer $WEBHOOK_SECRET" \
+            -H "Content-Type: application/json" \
+            -H "Idempotency-Key: github-test-001" \
+            -d '{"event":"message.received","message":"Hello OpenPilot AI!","source":"github-actions"}'

@@ -210,7 +210,7 @@ async function main() {
       .waitFor();
     await page.getByLabel("Workflow name").fill(workflowName);
     await page.getByLabel("Plugin").selectOption("utility");
-    await page.getByLabel("Action").selectOption("echo");
+    await page.getByLabel("Action", { exact: true }).selectOption("echo");
     await page
       .getByLabel("Action input (JSON object)")
       .fill(JSON.stringify({ message: "preview browser test" }));

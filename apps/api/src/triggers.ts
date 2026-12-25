@@ -179,6 +179,97 @@ export async function handleWebhookEvent(
   }
 }
 
+
+export interface TelegramTriggerEnvironment extends TriggerEnvironment {
+  readonly TELEGRAM_WEBHOOK_SECRET?: string;
+  readonly TELEGRAM_TRIGGER_ID?: string;
+}
+
+export async function handleTelegramUpdate(
+  env: TelegramTriggerEnvironment,
+  request: Request,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (!env.DB || !env.WORKFLOW_QUEUE)
+    return { status: 503, body: { error: "workflow_bindings_unavailable" } };
+  const suppliedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
+  if (
+    !env.TELEGRAM_WEBHOOK_SECRET ||
+    suppliedSecret.length > 256 ||
+    !(await constantTimeEqual(suppliedSecret, env.TELEGRAM_WEBHOOK_SECRET))
+  ) {
+    return { status: 401, body: { error: "unauthorized" } };
+  }
+  const contentLength = Number(request.headers.get("Content-Length") ?? "0");
+  if (contentLength > 64 * 1024)
+    return { status: 413, body: { error: "payload_too_large" } };
+  let update: unknown;
+  try {
+    update = await request.json();
+  } catch {
+    return { status: 400, body: { error: "invalid_json" } };
+  }
+  if (!update || typeof update !== "object" || Array.isArray(update))
+    return { status: 400, body: { error: "invalid_update" } };
+  const body = update as Record<string, unknown>;
+  const message =
+    body.message && typeof body.message === "object" && !Array.isArray(body.message)
+      ? (body.message as Record<string, unknown>)
+      : null;
+  const text = typeof message?.text === "string" ? message.text.trim() : "";
+  const chat =
+    message?.chat && typeof message.chat === "object" && !Array.isArray(message.chat)
+      ? (message.chat as Record<string, unknown>)
+      : null;
+  const sender =
+    message?.from && typeof message.from === "object" && !Array.isArray(message.from)
+      ? (message.from as Record<string, unknown>)
+      : null;
+  const updateId = body.update_id;
+  if (!Number.isSafeInteger(updateId) || !text || !chat || (typeof chat.id !== "number" && typeof chat.id !== "string"))
+    return { status: 200, body: { ok: true, ignored: true } };
+  if (text.length > 4096)
+    return { status: 200, body: { ok: true, ignored: true, reason: "message_too_long" } };
+  const triggerId = env.TELEGRAM_TRIGGER_ID;
+  if (!triggerId)
+    return { status: 503, body: { error: "telegram_trigger_not_configured" } };
+  const trigger = await env.DB.prepare(
+    `SELECT id, tenant_id, workflow_id, created_by_user_id
+     FROM workflow_triggers
+     WHERE id = ? AND trigger_type = 'webhook' AND enabled = 1`,
+  )
+    .bind(triggerId)
+    .first<TriggerOwner>();
+  if (!trigger)
+    return { status: 404, body: { error: "telegram_trigger_not_found" } };
+  try {
+    await createTriggerRun(env, trigger, `telegram-update:${updateId}`, {
+      event: "message.received",
+      message: text,
+      source: "telegram",
+      telegram: {
+        chatId: String(chat.id),
+        userId: sender?.id === undefined ? null : String(sender.id),
+        username: typeof sender?.username === "string" ? sender.username : null,
+        messageId: message?.message_id === undefined ? null : String(message.message_id),
+      },
+    });
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      "UPDATE workflow_triggers SET last_fired_at = ?, updated_at = ? WHERE id = ?",
+    )
+      .bind(now, now, triggerId)
+      .run();
+    return { status: 202, body: { ok: true, accepted: true, updateId } };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "telegram.trigger.dispatch_failed",
+      trigger_id: triggerId,
+      error: error instanceof Error ? error.message : "unknown_error",
+    }));
+    return { status: 500, body: { error: "workflow_dispatch_failed" } };
+  }
+}
+
 export async function processDueScheduledTriggers(
   env: TriggerEnvironment,
   limit = 50,

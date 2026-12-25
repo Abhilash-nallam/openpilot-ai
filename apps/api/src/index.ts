@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import { createWorkflowQueueHandler } from "./queue";
 import { pluginRegistry } from "./workflows";
 import { createAuthApi } from "./auth-api";
+import { processDueScheduledTriggers } from "./triggers";
 import {
   correlationId,
   corsHeaders,
@@ -92,6 +93,8 @@ function isApiPath(pathname: string): boolean {
     "/auth",
     "/workspaces",
     "/workflows",
+    "/triggers",
+    "/events",
     "/api-keys",
     "/health",
     "/ready",
@@ -126,7 +129,10 @@ const worker: ExportedHandler<Env["Bindings"], WorkflowJobMessage> = {
     const database = env.DB;
     const queue = env.WORKFLOW_QUEUE;
     executionContext.waitUntil(
-      recoverExpiredWorkflowJobs(database, queue, 100),
+      Promise.all([
+        recoverExpiredWorkflowJobs(database, queue, 100),
+        processDueScheduledTriggers({ DB: database, WORKFLOW_QUEUE: queue }, 100),
+      ]),
     );
   },
 };

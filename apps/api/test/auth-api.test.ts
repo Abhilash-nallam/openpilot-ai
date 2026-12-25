@@ -55,7 +55,7 @@ class SqliteD1Database {
     for (const migration of [
       "../../../migrations/0001_initial_schema.sql",
       "../../../migrations/0002_durable_workflow_execution.sql",
-      "../../../migrations/0003_auth_tenants_api_security.sql",
+      "../../../migrations/0003_auth_tenants_api_security.sql",\n      "../../../migrations/0004_event_triggers.sql",
     ]) {
       this.sqlite.exec(
         await readFile(new URL(migration, import.meta.url), "utf8"),

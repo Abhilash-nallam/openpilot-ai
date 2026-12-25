@@ -8,7 +8,10 @@ import { Hono } from "hono";
 import { createWorkflowQueueHandler } from "./queue";
 import { pluginRegistry } from "./workflows";
 import { createAuthApi } from "./auth-api";
-import { handleTelegramUpdate, processDueScheduledTriggers } from "./triggers";
+import {
+  handleTelegramUpdate,
+  processDueScheduledTriggers,
+} from "./triggers";
 import {
   correlationId,
   corsHeaders,
@@ -68,7 +71,10 @@ app.use("*", async (context, next) => {
 
 app.post("/events/telegram", async (context) => {
   const result = await handleTelegramUpdate(context.env, context.req.raw);
-  return context.json(result.body, result.status as 200 | 202 | 400 | 401 | 404 | 413 | 500 | 503);
+  return context.json(
+    result.body,
+    result.status as 200 | 202 | 400 | 401 | 404 | 413 | 500 | 503,
+  );
 });
 
 app.route("/", authApi);

@@ -1,0 +1,36 @@
+name: Get Telegram Chat ID
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  get-chat-id:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read pending Telegram updates securely
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "Missing TELEGRAM_BOT_TOKEN Actions secret"; exit 1; }
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          status="$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?limit=100&timeout=0")"
+          if [[ "$status" != "200" ]] || [[ "$(jq -r '.ok // false' "$response")" != "true" ]]; then
+            echo "Telegram getUpdates failed (HTTP $status). Check the bot token and whether another webhook/poller is active."
+            jq -r '.description // "Telegram API error"' "$response"
+            exit 1
+          fi
+          count="$(jq '.result | length' "$response")"
+          if [[ "$count" == "0" ]]; then
+            echo "No pending updates. Open @EventX_Planner_Bot, press Start, send a new message, then run this workflow again."
+            exit 1
+          fi
+          echo "Found $count update(s). Chat IDs:"
+          jq -r '[.result[].message.chat // .result[].edited_message.chat // empty] | unique_by(.id)[] | "chat_id=\(.id) chat_type=\(.type) username=@\(.username // "not_set")"' "$response"
+          echo "No message text, bot token, or private chat content is printed."

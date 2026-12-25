@@ -741,7 +741,10 @@ root?.addEventListener("click", async (event) => {
   if (copyTriggerId || copyTriggerUrl) {
     const triggerId = copyTriggerId ?? copyTriggerUrl!;
     const value = copyTriggerUrl
-      ? new URL(`/events/webhooks/${encodeURIComponent(triggerId)}`, window.location.origin).toString()
+      ? new URL(
+          `/events/webhooks/${encodeURIComponent(triggerId)}`,
+          window.location.origin,
+        ).toString()
       : triggerId;
     try {
       await navigator.clipboard.writeText(value);

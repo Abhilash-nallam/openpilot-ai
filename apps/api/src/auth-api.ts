@@ -751,14 +751,15 @@ export function createAuthApi(queue: unknown) {
       secretHash = await sha256(secret);
     }
     if (triggerType === "schedule") {
+      const requestedInterval = Number(body.intervalMinutes);
       if (
-        Number.isInteger(body.intervalMinutes) &&
-        body.intervalMinutes >= 1 &&
-        body.intervalMinutes <= 525600
+        Number.isInteger(requestedInterval) &&
+        requestedInterval >= 1 &&
+        requestedInterval <= 525600
       ) {
-        intervalMinutes = body.intervalMinutes;
+        intervalMinutes = requestedInterval;
         nextRunAt = new Date(
-          Date.now() + intervalMinutes * 60_000,
+          Date.now() + requestedInterval * 60_000,
         ).toISOString();
       } else if (
         typeof body.runAt === "string" &&

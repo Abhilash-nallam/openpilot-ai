@@ -149,8 +149,16 @@ textarea:focus-visible {
   text-transform: uppercase;
 }
 .nav {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
   display: grid;
   gap: 3px;
+}
+.sidebar-bottom {
+  flex: 0 0 auto;
 }
 .nav button {
   width: 100%;

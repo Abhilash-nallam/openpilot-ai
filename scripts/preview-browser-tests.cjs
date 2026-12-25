@@ -122,6 +122,7 @@ async function main() {
     await page
       .getByText("The service is temporarily unavailable.", { exact: false })
       .waitFor();
+    console.log("Browser checkpoint: waiting for auth bootstrap retry.");
     const bootstrapRetry = page.waitForResponse((retryResponse) => {
       const url = new URL(retryResponse.url());
       return (
@@ -132,6 +133,7 @@ async function main() {
     await page
       .getByRole("button", { name: "Retry connection" })
       .waitFor({ state: "detached" });
+    console.log("Browser checkpoint: auth retry response received.");
     assert.equal(
       (await bootstrapRetry).status(),
       401,
@@ -231,6 +233,7 @@ async function main() {
     await page
       .locator("#builder-validation .notice.success")
       .waitFor({ timeout: 5000 });
+    console.log("Browser checkpoint: waiting for workflow creation response.");
     const workflowCreateResponse = page.waitForResponse((candidate) => {
       const url = new URL(candidate.url());
       return (
@@ -278,6 +281,7 @@ async function main() {
       1,
       "The selected API key scope should be submitted.",
     );
+    console.log("Browser checkpoint: waiting for API key creation response.");
     const keyCreationResponse = page.waitForResponse(
       (keyResponse) => {
         const url = new URL(keyResponse.url());
@@ -325,6 +329,7 @@ async function main() {
     );
     await selectPage("Workflows");
     await page.getByText("Loading workspace data…").waitFor();
+    console.log("Browser checkpoint: waiting for delayed workflows response.");
     await page.waitForResponse((response) => {
       const url = new URL(response.url());
       return (

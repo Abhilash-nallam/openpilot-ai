@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
 import { sha256 } from "../src/auth";
+import { processDueScheduledTriggers } from "../src/triggers";
 
 class SqliteD1Statement {
   private values: any[] = [];
@@ -844,6 +845,23 @@ describe("session, invitation, and operational security", () => {
       expect(Date.parse(schedules?.next_run_at ?? "")).toBeGreaterThan(
         Date.now(),
       );
+      await database
+        .prepare(
+          "UPDATE workflow_triggers SET next_run_at = ? WHERE trigger_type = 'schedule'",
+        )
+        .bind(new Date(Date.now() - 60_000).toISOString())
+        .run();
+      const fired = await processDueScheduledTriggers({
+        DB: database as unknown as D1Database,
+        WORKFLOW_QUEUE: env.WORKFLOW_QUEUE as Queue<any>,
+      });
+      expect(fired).toBe(1);
+      const scheduledRun = await database
+        .prepare(
+          "SELECT status FROM workflow_runs WHERE workflow_id = 'scheduled-workflow'",
+        )
+        .first<{ status: string }>();
+      expect(scheduledRun?.status).toBe("PENDING");
     });
   });
 });

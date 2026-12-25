@@ -1,3 +1,5 @@
+ALTER TABLE workflow_runs ADD COLUMN input_context_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(input_context_json));
+
 CREATE TABLE workflow_triggers (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

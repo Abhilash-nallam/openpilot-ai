@@ -2,9 +2,6 @@ name: Test OpenPilot Webhook
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/core-foundation
 
 jobs:
   test:
@@ -19,7 +16,7 @@ jobs:
           curl --fail-with-body --silent --show-error \
             --write-out '\nHTTP_STATUS:%{http_code}\n' \
             --request POST \
-            "https://openpilot-ai-preview.bitsresourcesr22.workers.dev/events/webhooks/0b3737a1-07f7-4bdc-ba3e-4e58782169f7" \
+            "https://openpilot-ai-preview.bitsresourcesr22.workers.dev/events/webhooks/47393e31-ce26-4de9-8bf7-e75b57232ad4" \
             --header "Authorization: Bearer $WEBHOOK_SECRET" \
             --header "Content-Type: application/json" \
             --header "Idempotency-Key: github-${{ github.run_id }}" \

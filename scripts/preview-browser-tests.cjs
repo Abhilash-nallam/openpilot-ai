@@ -296,6 +296,29 @@ async function main() {
       "Run should be enabled for the registered utility.echo action.",
     );
     await page.getByText("No executions recorded").waitFor();
+    await page.getByRole("button", { name: "Run workflow" }).click();
+    await page.getByText("Workflow queued.", { exact: false }).waitFor();
+
+    let executionCompleted = false;
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      await page.waitForTimeout(1000);
+      await selectPage("Workflows");
+      await page.getByRole("button", { name: workflowName }).click();
+      try {
+        await page.getByText("completed", { exact: true }).first().waitFor({
+          timeout: 2000,
+        });
+        executionCompleted = true;
+        break;
+      } catch {
+        // The queue consumer may still be processing the workflow.
+      }
+    }
+    assert.ok(
+      executionCompleted,
+      "The utility.echo workflow should complete through the preview Queue.",
+    );
+    await page.getByText("preview browser test", { exact: false }).waitFor();
 
     await selectPage("Approvals");
     await page

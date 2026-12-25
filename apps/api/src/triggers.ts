@@ -149,10 +149,18 @@ export async function handleWebhookEvent(
       .bind(now, now, triggerId)
       .run();
     return { status: 202, body: { accepted: true, triggerId, eventId } };
-  } catch {
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "workflow.trigger.dispatch_failed",
+        trigger_id: triggerId,
+        workflow_id: trigger.workflow_id,
+        error: error instanceof Error ? error.message : "unknown_error",
+      }),
+    );
     return {
-      status: 404,
-      body: { error: "workflow_not_found_or_unavailable" },
+      status: 500,
+      body: { error: "workflow_dispatch_failed" },
     };
   }
 }

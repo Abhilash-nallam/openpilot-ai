@@ -1,0 +1,35 @@
+name: Verify formatted Telegram handlers
+
+on:
+  push:
+    branches:
+      - feature/core-foundation
+    paths:
+      - ".github/workflows/verify-telegram-handlers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/core-foundation
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check-dashboard
+      - run: pnpm test-dashboard
+      - run: pnpm check-types
+      - run: pnpm test
+      - run: pnpm validate:migrations
+      - run: pnpm build

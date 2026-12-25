@@ -275,7 +275,7 @@ async function loadPageData(): Promise<void> {
   state.error = undefined;
   render();
   try {
-    if (["overview", "workflows", "builder"].includes(state.page)) {
+    if (["overview", "workflows", "builder", "triggers"].includes(state.page)) {
       const response = await api<{ workflows: Workflow[] }>("/workflows", {
         tenantId: state.tenantId,
       });

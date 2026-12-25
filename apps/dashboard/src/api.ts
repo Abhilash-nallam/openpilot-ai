@@ -1,5 +1,5 @@
 export interface ApiOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   tenantId?: string;
   body?: unknown;
   timeoutMs?: number;

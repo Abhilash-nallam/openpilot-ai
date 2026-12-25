@@ -68,7 +68,7 @@ jobs:
             exit 1
           fi
           echo "Telegram webhook registered for the isolated OpenPilot preview Worker."
-          jq -r '"Telegram API: " + .description // "Telegram webhook configured"' "$response"
+          jq -r '.description // "Telegram webhook configured"' "$response"
       - name: Verify Telegram webhook registration
         shell: bash
         run: |

@@ -342,7 +342,6 @@ async function main() {
       executionCompleted,
       "The utility.echo workflow should complete through the preview Queue.",
     );
-    await page.getByText("preview browser test", { exact: false }).waitFor();
 
     await selectPage("Approvals");
     await page

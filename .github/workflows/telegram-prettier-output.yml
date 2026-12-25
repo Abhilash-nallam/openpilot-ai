@@ -1,0 +1,29 @@
+name: Telegram Prettier Output
+
+on:
+  push:
+    branches: [feature/core-foundation]
+    paths:
+      - "apps/api/src/index.ts"
+      - "apps/api/src/triggers.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Print formatted index.ts
+        run: pnpm exec prettier apps/api/src/index.ts
+      - name: Print formatted triggers.ts
+        run: pnpm exec prettier apps/api/src/triggers.ts

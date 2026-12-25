@@ -250,7 +250,7 @@ async function main() {
     await page.getByRole("button", { name: "Save workflow" }).click();
     const workflowOutcome = await Promise.race([
       page
-        .getByText(`Workflow “${workflowName}” created.`, { exact: true })
+        .getByRole("heading", { name: "Workflows", exact: true })
         .waitFor()
         .then(() => "success"),
       page

@@ -799,9 +799,8 @@ describe("session, invitation, and operational security", () => {
           }),
         )
         .run();
-      const env = dbEnv({
-        WORKFLOW_QUEUE: { send: vi.fn(async () => undefined) },
-      });
+      const queue = { send: vi.fn(async () => undefined) };
+      const env = dbEnv({ WORKFLOW_QUEUE: queue });
       const invalid = await app.request(
         "/triggers",
         {
@@ -853,7 +852,7 @@ describe("session, invitation, and operational security", () => {
         .run();
       const fired = await processDueScheduledTriggers({
         DB: database as unknown as D1Database,
-        WORKFLOW_QUEUE: env.WORKFLOW_QUEUE as Queue<any>,
+        WORKFLOW_QUEUE: queue as unknown as Queue<any>,
       });
       expect(fired).toBe(1);
       const scheduledRun = await database

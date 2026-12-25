@@ -1,0 +1,80 @@
+name: Connect Telegram Bot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    environment: preview
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PREVIEW_DATABASE_ID: ${{ vars.CLOUDFLARE_PREVIEW_DATABASE_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_TRIGGER_ID: b2bc1a61-1ca6-4830-912a-72fffd70b913
+      PREVIEW_URL: https://openpilot-ai-preview.bitsresourcesr22.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Validate connection settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing preview Cloudflare API token"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_PREVIEW_DATABASE_ID" || { echo "Missing CLOUDFLARE_PREVIEW_DATABASE_ID"; exit 1; }
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "Missing TELEGRAM_BOT_TOKEN Actions secret"; exit 1; }
+          if [[ "$CLOUDFLARE_API_TOKEN" =~ ^[Bb][Ee][Aa][Rr][Ee][Rr] || "$CLOUDFLARE_API_TOKEN" =~ [[:space:]] ]]; then
+            echo "Cloudflare token must be raw and contain no whitespace." >&2
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare isolated preview Worker configuration
+        run: node scripts/prepare-cloudflare-preview-config.mjs
+      - name: Configure Telegram webhook secret on preview Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          telegram_secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$telegram_secret"
+          printf '%s' "$telegram_secret" | pnpm exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --config wrangler.preview.deploy.jsonc
+          printf '%s' "$TELEGRAM_TRIGGER_ID" | pnpm exec wrangler secret put TELEGRAM_TRIGGER_ID --config wrangler.preview.deploy.jsonc
+          echo "TELEGRAM_WEBHOOK_SECRET=$telegram_secret" >> "$GITHUB_ENV"
+      - name: Register Telegram webhook
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          status="$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
+            --request POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+            --data-urlencode "url=${PREVIEW_URL}/events/telegram" \
+            --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}" \
+            --data-urlencode 'allowed_updates=["message"]' \
+            --data-urlencode 'drop_pending_updates=false')"
+          if [[ "$status" != "200" ]] || [[ "$(jq -r '.ok // false' "$response")" != "true" ]]; then
+            echo "Telegram setWebhook failed (HTTP $status)." >&2
+            jq -r '.description // "Telegram API error"' "$response" >&2
+            exit 1
+          fi
+          echo "Telegram webhook registered for the isolated OpenPilot preview Worker."
+          jq -r '"Telegram API: " + .description // "Telegram webhook configured"' "$response"
+      - name: Verify Telegram webhook registration
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --silent --show-error "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo")"
+          [[ "$(jq -r '.ok // false' <<< "$response")" == "true" ]]
+          [[ "$(jq -r '.result.url // ""' <<< "$response")" == "${PREVIEW_URL}/events/telegram" ]]
+          echo "Verified webhook URL: ${PREVIEW_URL}/events/telegram"
+          echo "Pending Telegram updates: $(jq -r '.result.pending_update_count // 0' <<< "$response")"

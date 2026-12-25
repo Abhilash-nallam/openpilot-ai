@@ -16,7 +16,7 @@ jobs:
           curl --fail-with-body --silent --show-error \
             --write-out '\nHTTP_STATUS:%{http_code}\n' \
             --request POST \
-            "https://openpilot-ai-preview.bitsresourcesr22.workers.dev/events/webhooks/47393e31-ce26-4de9-8bf7-e75b57232ad4" \
+            "https://openpilot-ai-preview.bitsresourcesr22.workers.dev/events/webhooks/b2bc1a61-1ca6-4830-912a-72fffd70b913" \
             --header "Authorization: Bearer $WEBHOOK_SECRET" \
             --header "Content-Type: application/json" \
             --header "Idempotency-Key: github-${{ github.run_id }}" \

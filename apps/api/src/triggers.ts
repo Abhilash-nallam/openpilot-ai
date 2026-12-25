@@ -225,7 +225,7 @@ export async function handleTelegramUpdate(
       ? (message.from as Record<string, unknown>)
       : null;
   const updateId = body.update_id;
-  if (!Number.isSafeInteger(updateId) || !text || !chat || (typeof chat.id !== "number" && typeof chat.id !== "string"))
+  if (typeof updateId !== "number" || !Number.isSafeInteger(updateId) || !text || !chat || (typeof chat.id !== "number" && typeof chat.id !== "string"))
     return { status: 200, body: { ok: true, ignored: true } };
   if (text.length > 4096)
     return { status: 200, body: { ok: true, ignored: true, reason: "message_too_long" } };

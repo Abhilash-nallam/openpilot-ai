@@ -18,7 +18,7 @@ interface PluginInfo {
     approvalPolicy: "never" | "always";
   }[];
 }
-interface User {
+interface Trigger { id: string; workflow_id: string; trigger_type: "webhook" | "schedule" | "app_event"; event_name: string | null; interval_minutes: number | null; next_run_at: string | null; enabled: number; last_fired_at: string | null; created_at: string; }\ninterface User {
   id: string;
   email: string;
   display_name: string | null;
@@ -80,7 +80,7 @@ const state: {
   page: string;
   authMode: "login" | "register";
   workflows: Workflow[];
-  plugins: PluginInfo[];
+  plugins: PluginInfo[];\n  triggers: Trigger[];\n  oneTimeWebhookSecret?: string;
   loading: boolean;
   error?: string;
   selectedWorkflow?: Workflow;
@@ -97,7 +97,7 @@ const state: {
   page: "overview",
   authMode: "login",
   workflows: [],
-  plugins: [],
+  plugins: [],\n  triggers: [],
   loading: false,
   approvals: [],
   apiKeys: [],
@@ -109,7 +109,7 @@ let noticeTimer: number | undefined;
 
 const navItems = [
   ["overview", "Overview", "◫"],
-  ["workflows", "Workflows", "▤"],
+  ["workflows", "Workflows", "▤"],\n  ["triggers", "Event triggers", "⚡"],
   ["approvals", "Approvals", "✓"],
   ["integrations", "Integrations", "⌘"],
   ["providers", "AI providers", "✳"],
@@ -281,7 +281,7 @@ async function loadPageData(): Promise<void> {
       });
       state.workflows = response.workflows;
     }
-    if (["integrations", "builder"].includes(state.page)) {
+    if (state.page === "triggers") {\n      const response = await api<{ triggers: Trigger[] }>("/triggers", { tenantId: state.tenantId });\n      state.triggers = response.triggers;\n    }\n    if (["integrations", "builder"].includes(state.page)) {
       const response = await api<{ plugins: PluginInfo[] }>("/plugins", {
         tenantId: state.tenantId,
       });
@@ -442,6 +442,41 @@ function stepEditor(step: WorkflowStepDefinition, index: number): string {
   }</div></div></article>`;
 }
 
+function triggersPage(): string {
+  const rows = state.triggers.length ? `<div class="table-wrap"><table><thead><tr><th>Workflow</th><th>Type</th><th>Event / schedule</th><th>Status</th><th>Last fired</th><th></th></tr></thead><tbody>${state.triggers.map((trigger) => `<tr><td>${esc(state.workflows.find((item) => item.id === trigger.workflow_id)?.name ?? trigger.workflow_id)}</td><td>${esc(trigger.trigger_type)}</td><td>${esc(trigger.event_name ?? (trigger.interval_minutes ? `Every ${trigger.interval_minutes} min` : trigger.next_run_at ?? "One-time"))}</td><td>${trigger.enabled ? "Enabled" : "Completed"}</td><td>${date(trigger.last_fired_at)}</td><td><button class="button small danger" data-delete-trigger="${esc(trigger.id)}">Delete</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty-state"><strong>No event triggers yet</strong><p>Create a webhook, app event, or scheduled trigger for a saved workflow.</p></div>`;
+  return `${pageHeading("Event triggers", "Start workflows from webhooks, application events, or recurring schedules.")}${loadingOrError()}
+    ${state.oneTimeWebhookSecret ? `<div class="notice success">Copy this webhook secret now. It is shown only once: <code>${esc(state.oneTimeWebhookSecret)}</code></div>` : ""}
+    <div class="two-col"><section class="card"><h2>Create trigger</h2><form class="form-grid" data-form="trigger-create">
+      <div class="form-field"><label for="trigger-workflow">Workflow</label><select id="trigger-workflow" name="workflowId" required><option value="">Choose workflow</option>${state.workflows.map((workflow) => `<option value="${esc(workflow.id)}">${esc(workflow.name)}</option>`).join("")}</select></div>
+      <div class="form-field"><label for="trigger-type">Trigger type</label><select id="trigger-type" name="triggerType"><option value="webhook">Webhook (Telegram / Discord / external)</option><option value="app_event">Application event (email / form / record)</option><option value="schedule">Schedule</option></select></div>
+      <div class="form-field"><label for="trigger-event">Event name</label><input id="trigger-event" name="eventName" value="message.received" maxlength="100" /></div>
+      <div class="form-field"><label for="trigger-interval">Repeat interval (minutes)</label><input id="trigger-interval" name="intervalMinutes" type="number" min="1" max="525600" placeholder="60" /></div>
+      <div class="form-field"><label for="trigger-runat">Or run once at</label><input id="trigger-runat" name="runAt" type="datetime-local" /></div>
+      <button class="button primary" type="submit" ${state.workflows.length ? "" : "disabled"}>Create trigger</button>
+    </form><p class="small-text">Webhook secrets are stored as hashes and returned once. Schedule checks run through the existing one-minute Cloudflare cron.</p></section>
+    <section class="card"><h2>How to send an event</h2><p class="card-subtitle">Webhook requests use the generated secret as a Bearer token.</p><pre class="code-block">POST /events/webhooks/{triggerId}\nAuthorization: Bearer {webhookSecret}\nContent-Type: application/json\n\n{"event":"message.received","data":{}}</pre><p class="card-subtitle">Authenticated app events use <code>POST /events/ingest</code> with <code>eventName</code>, optional <code>eventId</code>, and <code>payload</code>.</p></section></div>
+    <section class="card"><h2>Configured triggers</h2>${rows}</section>`;
+}
+
+async function deleteTrigger(id: string): Promise<void> {
+  try {
+    await api(`/triggers/${encodeURIComponent(id)}`, { method: "DELETE", tenantId: state.tenantId });
+    state.triggers = state.triggers.filter((trigger) => trigger.id !== id);
+    render();
+    showNotice("Trigger deleted.");
+  } catch (error) { showNotice(errorMessage(error), "error"); }
+}
+
+async function executeWorkflow(id: string): Promise<void> {
+  try {
+    const response = await api<{ id: string }> (`/workflows/${encodeURIComponent(id)}/execute`, {
+      method: "POST", tenantId: state.tenantId, body: {},
+    });
+    showNotice(`Workflow queued. Run ${response.id.slice(0, 8)}.`);
+    await openWorkflow(id);
+  } catch (error) { showNotice(errorMessage(error), "error"); }
+}
+
 function approvalsPage(): string {
   const rows = state.approvals.length
     ? `<div class="table-wrap"><table><thead><tr><th>Approval</th><th>Run</th><th>Created</th><th>Expires</th><th>Decision</th></tr></thead><tbody>${state.approvals.map((approval) => `<tr><td>${esc(approval.id.slice(0, 8))}</td><td>${esc(approval.workflow_run_id.slice(0, 8))}</td><td>${date(approval.created_at)}</td><td>${date(approval.expires_at)}</td><td><div class="button-row"><button class="button small primary" data-approval="${esc(approval.id)}" data-decision="approve">Approve</button><button class="button small danger" data-approval="${esc(approval.id)}" data-decision="reject">Reject</button></div></td></tr>`).join("")}</tbody></table></div>`
@@ -489,8 +524,8 @@ function runDetailPage(): string {
 function workflowHistoryPage(): string {
   const workflow = state.selectedWorkflow;
   const runs = workflowRuns;
-  const actionsEnabled = false;
-  return `${pageHeading(workflow?.name ?? "Workflow history", workflow ? `Created ${date(workflow.created_at)} · ${workflow.id}` : "Execution history for the selected workflow.", `<button class="button" data-action="back-workflows">Back to workflows</button>`)}${workflow ? `<section class="card" style="margin-bottom:14px"><div class="card-header"><div><h2>Definition</h2><p class="card-subtitle">Read-only: workflow updates are not available in the API.</p></div><button class="button primary" disabled title="No plugin actions are registered in this backend">Run workflow</button></div><pre class="code-block">${esc(prettyDefinition(workflow.definition_json))}</pre><p class="small-text">Execution disabled: this backend currently registers no plugin actions.</p></section>` : ""}${loadingOrError()}<section class="card"><div class="card-header"><div><h2>Execution history</h2><p class="card-subtitle">Includes recorded retries and step-level errors in the run detail.</p></div></div>${actionsEnabled ? "" : ""}${runs.length ? runRows(runs.map((run) => ({ ...run, workflow_name: workflow?.name }))) : `<div class="empty-state"><strong>No executions recorded</strong><p>Execution history appears here when runs exist.</p></div>`}</section>`;
+  const actionsEnabled = true;
+  return `${pageHeading(workflow?.name ?? "Workflow history", workflow ? `Created ${date(workflow.created_at)} · ${workflow.id}` : "Execution history for the selected workflow.", `<button class="button" data-action="back-workflows">Back to workflows</button>`)}${workflow ? `<section class="card" style="margin-bottom:14px"><div class="card-header"><div><h2>Definition</h2><p class="card-subtitle">Read-only: workflow updates are not available in the API.</p></div><button class="button primary" data-execute-workflow="${esc(workflow.id)}">Run workflow</button></div><pre class="code-block">${esc(prettyDefinition(workflow.definition_json))}</pre><p class="small-text">Runs execute registered plugin actions through the durable queue and approval engine.</p></section>` : ""}${loadingOrError()}<section class="card"><div class="card-header"><div><h2>Execution history</h2><p class="card-subtitle">Includes recorded retries and step-level errors in the run detail.</p></div></div>${actionsEnabled ? "" : ""}${runs.length ? runRows(runs.map((run) => ({ ...run, workflow_name: workflow?.name }))) : `<div class="empty-state"><strong>No executions recorded</strong><p>Execution history appears here when runs exist.</p></div>`}</section>`;
 }
 
 let workflowRuns: Run[] = [];
@@ -504,7 +539,7 @@ function render(): void {
   let content = "";
   if (state.page === "overview") content = overviewPage();
   else if (state.page === "workflows") content = workflowsPage();
-  else if (state.page === "builder") content = builderPage();
+  else if (state.page === "builder") content = builderPage();\n  else if (state.page === "triggers") content = triggersPage();
   else if (state.page === "approvals") content = approvalsPage();
   else if (state.page === "integrations") content = integrationsPage();
   else if (state.page === "providers") content = providersPage();
@@ -915,6 +950,25 @@ root?.addEventListener("submit", async (event) => {
       });
       showNotice(`Workflow “${response.name}” created.`);
       setPage("workflows");
+    } else if (action === "trigger-create") {
+      const triggerType = value("triggerType");
+      const body: Record<string, unknown> = {
+        workflowId: value("workflowId"),
+        triggerType,
+      };
+      if (triggerType === "webhook" || triggerType === "app_event") body.eventName = value("eventName");
+      if (triggerType === "schedule") {
+        if (value("intervalMinutes")) body.intervalMinutes = Number(value("intervalMinutes"));
+        else if (value("runAt")) body.runAt = new Date(value("runAt")).toISOString();
+      }
+      const response = await api<{ webhookSecret?: string }>("/triggers", {
+        method: "POST", tenantId: state.tenantId, body,
+      });
+      state.oneTimeWebhookSecret = response.webhookSecret;
+      const loaded = await api<{ triggers: Trigger[] }>("/triggers", { tenantId: state.tenantId });
+      state.triggers = loaded.triggers;
+      render();
+      showNotice("Event trigger created.");
     } else if (action === "workspace-create") {
       await api("/workspaces", {
         method: "POST",

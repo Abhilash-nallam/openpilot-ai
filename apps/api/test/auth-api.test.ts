@@ -640,4 +640,86 @@ describe("session, invitation, and operational security", () => {
     expect(failureAudit?.details_json).not.toContain("never-return-this");
     expect(failureAudit?.details_json).not.toContain("token");
   });
+describe("event-trigger APIs", () => {
+  it("creates webhook and app-event triggers and starts durable runs with event context", async () => {
+    await createSession("owner", "trigger-session");
+    await database.prepare(
+      `INSERT INTO workflows (id, tenant_id, owner_user_id, name, definition_json)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).bind(
+      "event-workflow", "tenant-a", "owner", "Event workflow",
+      JSON.stringify({ version: 1, steps: [{ id: "step-1", pluginId: "utility", actionId: "echo", input: { message: "{{event.message}}" } }] }),
+    ).run();
+    const send = vi.fn(async () => undefined);
+    const env = dbEnv({ WORKFLOW_QUEUE: { send } });
+    const createWebhook = await app.request("/triggers", {
+      method: "POST",
+      headers: { ...sessionHeaders("trigger-session"), "Content-Type": "application/json" },
+      body: JSON.stringify({ workflowId: "event-workflow", triggerType: "webhook", eventName: "message.received" }),
+    }, env);
+    expect(createWebhook.status).toBe(201);
+    const webhook = await createWebhook.json() as { id: string; webhookSecret: string };
+    expect(webhook.webhookSecret).toBeTruthy();
+
+    const rejected = await app.request(`/events/webhooks/${webhook.id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "message.received", message: "hello" }),
+    }, env);
+    expect(rejected.status).toBe(401);
+
+    const accepted = await app.request(`/events/webhooks/${webhook.id}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${webhook.webhookSecret}`, "Content-Type": "application/json", "Idempotency-Key": "telegram-message-1" },
+      body: JSON.stringify({ event: "message.received", message: "hello from Telegram" }),
+    }, env);
+    expect(accepted.status).toBe(202);
+    expect(send).toHaveBeenCalled();
+    const run = await database.prepare(
+      "SELECT input_context_json FROM workflow_runs WHERE tenant_id = 'tenant-a' AND idempotency_key = ?",
+    ).bind(`trigger:${webhook.id}:telegram-message-1`).first<{ input_context_json: string }>();
+    expect(JSON.parse(run?.input_context_json ?? "{}").message).toBe("hello from Telegram");
+
+    const createAppEvent = await app.request("/triggers", {
+      method: "POST",
+      headers: { ...sessionHeaders("trigger-session"), "Content-Type": "application/json" },
+      body: JSON.stringify({ workflowId: "event-workflow", triggerType: "app_event", eventName: "form.submitted" }),
+    }, env);
+    expect(createAppEvent.status).toBe(201);
+    const ingested = await app.request("/events/ingest", {
+      method: "POST",
+      headers: { ...sessionHeaders("trigger-session"), "Content-Type": "application/json" },
+      body: JSON.stringify({ eventName: "form.submitted", eventId: "form-42", payload: { message: "new form" } }),
+    }, env);
+    expect(ingested.status).toBe(202);
+    const response = await ingested.json() as { matchedTriggers: number };
+    expect(response.matchedTriggers).toBe(1);
+    const appRun = await database.prepare(
+      "SELECT input_context_json FROM workflow_runs WHERE tenant_id = 'tenant-a' AND idempotency_key = 'trigger:' || (SELECT id FROM workflow_triggers WHERE trigger_type = 'app_event') || ':form-42'",
+    ).first<{ input_context_json: string }>();
+    expect(JSON.parse(appRun?.input_context_json ?? "{}").message).toBe("new form");
+  });
+
+  it("validates recurring and one-time schedules", async () => {
+    await createSession("owner", "schedule-session");
+    await database.prepare(
+      `INSERT INTO workflows (id, tenant_id, owner_user_id, name, definition_json)
+       VALUES ('scheduled-workflow', 'tenant-a', 'owner', 'Scheduled', ?)`,
+    ).bind(JSON.stringify({ version: 1, steps: [{ id: "step-1", pluginId: "utility", actionId: "echo", input: { message: "scheduled" } }] })).run();
+    const env = dbEnv({ WORKFLOW_QUEUE: { send: vi.fn(async () => undefined) } });
+    const invalid = await app.request("/triggers", {
+      method: "POST", headers: { ...sessionHeaders("schedule-session"), "Content-Type": "application/json" },
+      body: JSON.stringify({ workflowId: "scheduled-workflow", triggerType: "schedule", intervalMinutes: 0 }),
+    }, env);
+    expect(invalid.status).toBe(400);
+    const valid = await app.request("/triggers", {
+      method: "POST", headers: { ...sessionHeaders("schedule-session"), "Content-Type": "application/json" },
+      body: JSON.stringify({ workflowId: "scheduled-workflow", triggerType: "schedule", intervalMinutes: 60 }),
+    }, env);
+    expect(valid.status).toBe(201);
+    const schedules = await database.prepare("SELECT interval_minutes, next_run_at FROM workflow_triggers WHERE trigger_type = 'schedule'").first<{ interval_minutes: number; next_run_at: string }>();
+    expect(schedules?.interval_minutes).toBe(60);
+    expect(Date.parse(schedules?.next_run_at ?? "")).toBeGreaterThan(Date.now());
+  });
+});
+
 });

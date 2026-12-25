@@ -37,7 +37,7 @@ export async function createTriggerRun(
     userId: trigger.created_by_user_id,
     requestId: `trigger:${trigger.id}`,
     workflowId: trigger.workflow_id,
-    idempotencyKey: `trigger:${trigger.id}:${eventId}`,
+    idempotencyKey: `trigger:${trigger.id}:${eventId}`,\n    eventPayload,
   });
 }
 
@@ -58,7 +58,7 @@ export async function dispatchNamedEvent(
   ).bind(tenantId, triggerType, eventName).all<Pick<TriggerRow, "id" | "tenant_id" | "workflow_id" | "created_by_user_id">>();
   let started = 0;
   for (const trigger of rows.results) {
-    await createTriggerRun(env, trigger, eventId);
+    await createTriggerRun(env, trigger, eventId, payload);
     await env.DB.prepare(
       "UPDATE workflow_triggers SET last_fired_at = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
     ).bind(new Date().toISOString(), new Date().toISOString(), tenantId, trigger.id).run();
@@ -124,7 +124,7 @@ export async function processDueScheduledTriggers(env: TriggerEnvironment, limit
     ).bind(next, next === null ? 0 : 1, nowIso, nowIso, trigger.id, scheduledFor).run();
     if (claimed.meta.changes === 0) continue;
     try {
-      await createTriggerRun(env, trigger, `schedule:${scheduledFor}`);
+      await createTriggerRun(env, trigger, `schedule:${scheduledFor}`, { scheduledFor, triggerId: trigger.id });
       started += 1;
     } catch {
       // Keep the schedule advanced; durable workflow creation is idempotent and the next tick retries only future intervals.

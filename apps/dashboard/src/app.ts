@@ -81,7 +81,9 @@ const state: {
   page: string;
   authMode: "login" | "register";
   workflows: Workflow[];
-  plugins: PluginInfo[];\n  triggers: Trigger[];\n  oneTimeWebhookSecret?: string;
+  plugins: PluginInfo[];
+  triggers: Trigger[];
+  oneTimeWebhookSecret?: string;
   loading: boolean;
   error?: string;
   selectedWorkflow?: Workflow;
@@ -98,7 +100,8 @@ const state: {
   page: "overview",
   authMode: "login",
   workflows: [],
-  plugins: [],\n  triggers: [],
+  plugins: [],
+  triggers: [],
   loading: false,
   approvals: [],
   apiKeys: [],
@@ -110,7 +113,8 @@ let noticeTimer: number | undefined;
 
 const navItems = [
   ["overview", "Overview", "◫"],
-  ["workflows", "Workflows", "▤"],\n  ["triggers", "Event triggers", "⚡"],
+  ["workflows", "Workflows", "▤"],
+  ["triggers", "Event triggers", "⚡"],
   ["approvals", "Approvals", "✓"],
   ["integrations", "Integrations", "⌘"],
   ["providers", "AI providers", "✳"],
@@ -282,7 +286,11 @@ async function loadPageData(): Promise<void> {
       });
       state.workflows = response.workflows;
     }
-    if (state.page === "triggers") {\n      const response = await api<{ triggers: Trigger[] }>("/triggers", { tenantId: state.tenantId });\n      state.triggers = response.triggers;\n    }\n    if (["integrations", "builder"].includes(state.page)) {
+    if (state.page === "triggers") {
+      const response = await api<{ triggers: Trigger[] }>("/triggers", { tenantId: state.tenantId });
+      state.triggers = response.triggers;
+    }
+    if (["integrations", "builder"].includes(state.page)) {
       const response = await api<{ plugins: PluginInfo[] }>("/plugins", {
         tenantId: state.tenantId,
       });
@@ -455,7 +463,11 @@ function triggersPage(): string {
       <div class="form-field"><label for="trigger-runat">Or run once at</label><input id="trigger-runat" name="runAt" type="datetime-local" /></div>
       <button class="button primary" type="submit" ${state.workflows.length ? "" : "disabled"}>Create trigger</button>
     </form><p class="small-text">Webhook secrets are stored as hashes and returned once. Schedule checks run through the existing one-minute Cloudflare cron.</p></section>
-    <section class="card"><h2>How to send an event</h2><p class="card-subtitle">Webhook requests use the generated secret as a Bearer token.</p><pre class="code-block">POST /events/webhooks/{triggerId}\nAuthorization: Bearer {webhookSecret}\nContent-Type: application/json\n\n{"event":"message.received","data":{}}</pre><p class="card-subtitle">Authenticated app events use <code>POST /events/ingest</code> with <code>eventName</code>, optional <code>eventId</code>, and <code>payload</code>.</p></section></div>
+    <section class="card"><h2>How to send an event</h2><p class="card-subtitle">Webhook requests use the generated secret as a Bearer token.</p><pre class="code-block">POST /events/webhooks/{triggerId}
+Authorization: Bearer {webhookSecret}
+Content-Type: application/json
+
+{"event":"message.received","data":{}}</pre><p class="card-subtitle">Authenticated app events use <code>POST /events/ingest</code> with <code>eventName</code>, optional <code>eventId</code>, and <code>payload</code>.</p></section></div>
     <section class="card"><h2>Configured triggers</h2>${rows}</section>`;
 }
 
@@ -540,7 +552,8 @@ function render(): void {
   let content = "";
   if (state.page === "overview") content = overviewPage();
   else if (state.page === "workflows") content = workflowsPage();
-  else if (state.page === "builder") content = builderPage();\n  else if (state.page === "triggers") content = triggersPage();
+  else if (state.page === "builder") content = builderPage();
+  else if (state.page === "triggers") content = triggersPage();
   else if (state.page === "approvals") content = approvalsPage();
   else if (state.page === "integrations") content = integrationsPage();
   else if (state.page === "providers") content = providersPage();

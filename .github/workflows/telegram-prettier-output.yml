@@ -3,9 +3,6 @@ name: Telegram Prettier Output
 on:
   push:
     branches: [feature/core-foundation]
-    paths:
-      - "apps/api/src/index.ts"
-      - "apps/api/src/triggers.ts"
 
 permissions:
   contents: read

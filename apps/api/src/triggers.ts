@@ -179,7 +179,6 @@ export async function handleWebhookEvent(
   }
 }
 
-
 export interface TelegramTriggerEnvironment extends TriggerEnvironment {
   readonly TELEGRAM_WEBHOOK_SECRET?: string;
   readonly TELEGRAM_TRIGGER_ID?: string;
@@ -191,7 +190,8 @@ export async function handleTelegramUpdate(
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   if (!env.DB || !env.WORKFLOW_QUEUE)
     return { status: 503, body: { error: "workflow_bindings_unavailable" } };
-  const suppliedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
+  const suppliedSecret =
+    request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
   if (
     !env.TELEGRAM_WEBHOOK_SECRET ||
     suppliedSecret.length > 256 ||
@@ -212,23 +212,38 @@ export async function handleTelegramUpdate(
     return { status: 400, body: { error: "invalid_update" } };
   const body = update as Record<string, unknown>;
   const message =
-    body.message && typeof body.message === "object" && !Array.isArray(body.message)
+    body.message &&
+    typeof body.message === "object" &&
+    !Array.isArray(body.message)
       ? (body.message as Record<string, unknown>)
       : null;
   const text = typeof message?.text === "string" ? message.text.trim() : "";
   const chat =
-    message?.chat && typeof message.chat === "object" && !Array.isArray(message.chat)
+    message?.chat &&
+    typeof message.chat === "object" &&
+    !Array.isArray(message.chat)
       ? (message.chat as Record<string, unknown>)
       : null;
   const sender =
-    message?.from && typeof message.from === "object" && !Array.isArray(message.from)
+    message?.from &&
+    typeof message.from === "object" &&
+    !Array.isArray(message.from)
       ? (message.from as Record<string, unknown>)
       : null;
   const updateId = body.update_id;
-  if (typeof updateId !== "number" || !Number.isSafeInteger(updateId) || !text || !chat || (typeof chat.id !== "number" && typeof chat.id !== "string"))
+  if (
+    typeof updateId !== "number" ||
+    !Number.isSafeInteger(updateId) ||
+    !text ||
+    !chat ||
+    (typeof chat.id !== "number" && typeof chat.id !== "string")
+  )
     return { status: 200, body: { ok: true, ignored: true } };
   if (text.length > 4096)
-    return { status: 200, body: { ok: true, ignored: true, reason: "message_too_long" } };
+    return {
+      status: 200,
+      body: { ok: true, ignored: true, reason: "message_too_long" },
+    };
   const triggerId = env.TELEGRAM_TRIGGER_ID;
   if (!triggerId)
     return { status: 503, body: { error: "telegram_trigger_not_configured" } };

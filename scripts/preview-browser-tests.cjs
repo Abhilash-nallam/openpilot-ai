@@ -210,10 +210,14 @@ async function main() {
       .waitFor();
     await page.getByLabel("Workflow name").fill(workflowName);
     const pluginSelect = page.getByLabel("Plugin", { exact: true });
-    await pluginSelect.locator('option[value="utility"]').waitFor({ state: "attached" });
+    await pluginSelect
+      .locator('option[value="utility"]')
+      .waitFor({ state: "attached" });
     await pluginSelect.selectOption("utility");
     const actionSelect = page.getByLabel("Action", { exact: true });
-    await actionSelect.locator('option[value="echo"]').waitFor({ state: "attached" });
+    await actionSelect
+      .locator('option[value="echo"]')
+      .waitFor({ state: "attached" });
     await actionSelect.selectOption("echo");
     await page
       .getByLabel("Action input (JSON object)")

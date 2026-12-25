@@ -1,6 +1,6 @@
 # OpenPilot AI
 
-<img width="1254" height="1254" alt="Neon Event-X Calendar Icon" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
+<img width="500" height="500" alt="Neon Event-X Calendar Icon" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
 
 
 

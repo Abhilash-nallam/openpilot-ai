@@ -23,7 +23,7 @@ import {
   approveDurableWorkflow,
   requestWorkflowCancellation,
 } from "@openpilot/automation-engine/durable";
-import { enqueueWorkflowRun } from "./workflows";
+import { enqueueWorkflowRun, pluginRegistry } from "./workflows";
 import { WorkflowDefinitionSchema } from "@openpilot/automation-engine";
 
 export function createAuthApi(queue: unknown) {
@@ -650,6 +650,33 @@ export function createAuthApi(queue: unknown) {
       outcome: "success",
     });
     return context.json({ ok: true });
+  });
+
+  app.get("/plugins", async (context) => {
+    const tenantId = requestedTenant(context.req.raw);
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      tenantId,
+      ["owner", "admin", "member"],
+      "workflow:read",
+    );
+    if (!actor) return context.json({ error: "forbidden" }, 403);
+
+    const plugins = pluginRegistry.listPlugins().map((plugin) => ({
+      id: plugin.id,
+      displayName: plugin.displayName,
+      version: plugin.version,
+      description: plugin.description,
+      permissions: [...plugin.permissions],
+      actions: plugin.actions.map((action) => ({
+        id: action.id,
+        description: action.description,
+        requiredPermissions: [...action.requiredPermissions],
+        approvalPolicy: action.approvalPolicy,
+      })),
+    }));
+    return context.json({ plugins });
   });
 
   app.post("/workflows", async (context) => {

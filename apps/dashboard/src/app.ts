@@ -465,7 +465,7 @@ function stepEditor(step: WorkflowStepDefinition, index: number): string {
 
 function triggersPage(): string {
   const rows = state.triggers.length
-    ? `<div class="table-wrap"><table><thead><tr><th>Workflow</th><th>Type</th><th>Event / schedule</th><th>Status</th><th>Last fired</th><th></th></tr></thead><tbody>${state.triggers.map((trigger) => `<tr><td>${esc(state.workflows.find((item) => item.id === trigger.workflow_id)?.name ?? trigger.workflow_id)}</td><td>${esc(trigger.trigger_type)}</td><td>${esc(trigger.event_name ?? (trigger.interval_minutes ? `Every ${trigger.interval_minutes} min` : (trigger.next_run_at ?? "One-time")))}</td><td>${trigger.enabled ? "Enabled" : "Completed"}</td><td>${date(trigger.last_fired_at)}</td><td><button class="button small danger" data-delete-trigger="${esc(trigger.id)}">Delete</button></td></tr>`).join("")}</tbody></table></div>`
+    ? `<div class="table-wrap"><table><thead><tr><th>Workflow</th><th>Trigger ID</th><th>Type</th><th>Event / schedule</th><th>Status</th><th>Last fired</th><th>Actions</th></tr></thead><tbody>${state.triggers.map((trigger) => `<tr><td>${esc(state.workflows.find((item) => item.id === trigger.workflow_id)?.name ?? trigger.workflow_id)}</td><td><code class="trigger-id">${esc(trigger.id)}</code><div class="button-row"><button class="button small secondary" data-copy-trigger-id="${esc(trigger.id)}">Copy ID</button>${trigger.trigger_type === "webhook" ? `<button class="button small secondary" data-copy-trigger-url="${esc(trigger.id)}">Copy webhook URL</button>` : ""}</div></td><td>${esc(trigger.trigger_type)}</td><td>${esc(trigger.event_name ?? (trigger.interval_minutes ? `Every ${trigger.interval_minutes} min` : (trigger.next_run_at ?? "One-time")))}</td><td>${trigger.enabled ? "Enabled" : "Completed"}</td><td>${date(trigger.last_fired_at)}</td><td><button class="button small danger" data-delete-trigger="${esc(trigger.id)}">Delete</button></td></tr>`).join("")}</tbody></table></div>`
     : `<div class="empty-state"><strong>No event triggers yet</strong><p>Create a webhook, app event, or scheduled trigger for a saved workflow.</p></div>`;
   return `${pageHeading("Event triggers", "Start workflows from webhooks, application events, or recurring schedules.")}${loadingOrError()}
     ${state.oneTimeWebhookSecret ? `<div class="notice success">Copy this webhook secret now. It is shown only once: <code>${esc(state.oneTimeWebhookSecret)}</code></div>` : ""}
@@ -733,9 +733,29 @@ root?.addEventListener("click", async (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
   const button = target.closest<HTMLElement>(
-    "[data-action], [data-page], [data-workflow], [data-run], [data-approval], [data-revoke-key], [data-cancel-run], [data-remove-step]",
+    "[data-action], [data-page], [data-workflow], [data-run], [data-approval], [data-revoke-key], [data-cancel-run], [data-remove-step], [data-delete-trigger], [data-copy-trigger-id], [data-copy-trigger-url]",
   );
   if (!button) return;
+  const copyTriggerId = button.dataset.copyTriggerId;
+  const copyTriggerUrl = button.dataset.copyTriggerUrl;
+  if (copyTriggerId || copyTriggerUrl) {
+    const triggerId = copyTriggerId ?? copyTriggerUrl!;
+    const value = copyTriggerUrl
+      ? new URL(`/events/webhooks/${encodeURIComponent(triggerId)}`, window.location.origin).toString()
+      : triggerId;
+    try {
+      await navigator.clipboard.writeText(value);
+      showNotice(copyTriggerUrl ? "Webhook URL copied." : "Trigger ID copied.");
+    } catch {
+      showNotice("Clipboard access was blocked. Select and copy the trigger ID shown in the table.", "error");
+    }
+    return;
+  }
+  const deleteTriggerId = button.dataset.deleteTrigger;
+  if (deleteTriggerId) {
+    await deleteTrigger(deleteTriggerId);
+    return;
+  }
   const page = button.dataset.page;
   if (page) {
     setPage(page);

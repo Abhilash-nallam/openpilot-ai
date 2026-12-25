@@ -19,7 +19,7 @@ CREATE TABLE workflow_triggers (
   CHECK (
     (trigger_type = 'webhook' AND secret_hash IS NOT NULL AND event_name IS NOT NULL AND interval_minutes IS NULL AND next_run_at IS NULL)
     OR (trigger_type = 'app_event' AND secret_hash IS NULL AND event_name IS NOT NULL AND interval_minutes IS NULL AND next_run_at IS NULL)
-    OR (trigger_type = 'schedule' AND secret_hash IS NULL AND event_name IS NULL AND next_run_at IS NOT NULL)
+    OR (trigger_type = 'schedule' AND secret_hash IS NULL AND event_name IS NULL AND (next_run_at IS NOT NULL OR enabled = 0))
   )
 );
 CREATE INDEX workflow_triggers_event_idx

@@ -43,7 +43,11 @@ export class OpenAiCompatibleProvider implements LlmProvider {
 
   constructor(options: OpenAiCompatibleOptions) {
     this.id = options.id;
-    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    let normalizedBaseUrl = options.baseUrl;
+    while (normalizedBaseUrl.endsWith("/")) {
+      normalizedBaseUrl = normalizedBaseUrl.slice(0, -1);
+    }
+    this.baseUrl = normalizedBaseUrl;
     this.model = options.model;
     this.apiKey = options.apiKey;
     this.fetcher = options.fetcher ?? fetch;

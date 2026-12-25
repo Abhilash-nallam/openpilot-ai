@@ -733,7 +733,7 @@ root?.addEventListener("click", async (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
   const button = target.closest<HTMLElement>(
-    "[data-action], [data-page], [data-workflow], [data-run], [data-approval], [data-revoke-key], [data-cancel-run], [data-remove-step], [data-delete-trigger], [data-copy-trigger-id], [data-copy-trigger-url]",
+    "[data-action], [data-page], [data-workflow], [data-execute-workflow], [data-run], [data-approval], [data-revoke-key], [data-cancel-run], [data-remove-step], [data-delete-trigger], [data-copy-trigger-id], [data-copy-trigger-url]",
   );
   if (!button) return;
   const copyTriggerId = button.dataset.copyTriggerId;
@@ -844,6 +844,8 @@ root?.addEventListener("click", async (event) => {
     void bootstrap();
   }
 
+  const executeWorkflowId = button.dataset.executeWorkflow;
+  if (executeWorkflowId) await executeWorkflow(executeWorkflowId);
   const workflowId = button.dataset.workflow;
   if (workflowId) await openWorkflow(workflowId);
   const runId = button.dataset.run;

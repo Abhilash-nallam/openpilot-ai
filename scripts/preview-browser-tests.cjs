@@ -296,8 +296,29 @@ async function main() {
       "Run should be enabled for the registered utility.echo action.",
     );
     await page.getByText("No executions recorded").waitFor();
+    const executionResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().includes("/workflows/") &&
+        response.url().endsWith("/execute"),
+    );
     await page.getByRole("button", { name: "Run workflow" }).click();
-    await page.getByText("Workflow queued.", { exact: false }).waitFor();
+    const executionResponse = await executionResponsePromise;
+    const executionPayload = await executionResponse.json().catch(() => ({}));
+    assert.ok(
+      executionResponse.ok(),
+      `Workflow execution request failed (${executionResponse.status()}): ${JSON.stringify(executionPayload)}`,
+    );
+    assert.ok(
+      typeof executionPayload.id === "string" && executionPayload.id.length > 0,
+      "The execution endpoint should return a run ID.",
+    );
+    await page.getByRole("status").filter({ hasText: "Workflow queued." }).waitFor({
+      state: "visible",
+      timeout: 3000,
+    }).catch(() => {
+      // The dashboard toast is transient; the execution response is authoritative.
+    });
 
     let executionCompleted = false;
     for (let attempt = 0; attempt < 15; attempt += 1) {

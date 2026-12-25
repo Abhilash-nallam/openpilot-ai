@@ -807,6 +807,9 @@ tr:last-child td {
     left: 0;
     top: 0;
     width: min(278px, 86vw);
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     transform: translateX(-105%);
     transition: transform 0.18s ease;
     box-shadow: var(--shadow);

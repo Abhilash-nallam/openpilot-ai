@@ -25,6 +25,8 @@ interface Env {
     ASSETS?: Fetcher;
     TELEGRAM_WEBHOOK_SECRET?: string;
     TELEGRAM_TRIGGER_ID?: string;
+    TELEGRAM_BOT_TOKEN?: string;
+    AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   };
   Variables: { requestId: string };
 }

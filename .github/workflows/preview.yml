@@ -35,6 +35,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Print Prettier output for Telegram action
+        run: pnpm exec prettier apps/api/src/workflow-actions.ts
       - run: pnpm lint
       - run: pnpm check-dashboard
       - run: pnpm test-dashboard

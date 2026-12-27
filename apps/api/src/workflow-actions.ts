@@ -4,9 +4,11 @@ import {
 } from "@openpilot/plugin-sdk";
 import { z } from "zod";
 
-const messageSchema = z.object({
-  message: z.string().min(1).max(10000),
-}).strict();
+const messageSchema = z
+  .object({
+    message: z.string().min(1).max(10000),
+  })
+  .strict();
 const resultSchema = z.object({ message: z.string() }).strict();
 
 interface WorkerAiBinding {
@@ -19,17 +21,21 @@ interface ActionRuntime {
   TELEGRAM_BOT_TOKEN?: string;
 }
 
-const aiReplyInput = z.object({
-  message: z.string().trim().min(1).max(2000),
-  chatId: z.string().regex(/^-?\d{1,20}$/),
-}).strict();
+const aiReplyInput = z
+  .object({
+    message: z.string().trim().min(1).max(2000),
+    chatId: z.string().regex(/^-?\d{1,20}$/),
+  })
+  .strict();
 
-const aiReplyOutput = z.object({
-  reply: z.string(),
-  provider: z.literal("cloudflare-workers-ai"),
-  model: z.string(),
-  delivered: z.boolean(),
-}).strict();
+const aiReplyOutput = z
+  .object({
+    reply: z.string(),
+    provider: z.literal("cloudflare-workers-ai"),
+    model: z.string(),
+    delivered: z.boolean(),
+  })
+  .strict();
 
 const freePlanModel = "@cf/google/gemma-4-26b-a4b-it";
 const dailyRequestLimit = 10;
@@ -44,10 +50,9 @@ async function generateAndSendTelegramReply(
   }
 
   const day = new Date().toISOString().slice(0, 10);
-  const quota = await runtime.DB
-    .prepare(
-      "INSERT INTO workers_ai_daily_usage (usage_date, request_count) VALUES (?, 1) ON CONFLICT(usage_date) DO UPDATE SET request_count = request_count + 1 WHERE request_count < ? RETURNING request_count",
-    )
+  const quota = await runtime.DB.prepare(
+    "INSERT INTO workers_ai_daily_usage (usage_date, request_count) VALUES (?, 1) ON CONFLICT(usage_date) DO UPDATE SET request_count = request_count + 1 WHERE request_count < ? RETURNING request_count",
+  )
     .bind(day, dailyRequestLimit)
     .first<{ request_count: number }>();
   if (!quota) {

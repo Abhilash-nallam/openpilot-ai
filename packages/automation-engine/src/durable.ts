@@ -694,7 +694,8 @@ export async function processWorkflowJob(
   try {
     output = await executeNativeAction(action, resolvedInput, actionContext);
   } catch (error) {
-    const original = error instanceof Error ? error : new Error("Unknown action error");
+    const original =
+      error instanceof Error ? error : new Error("Unknown action error");
     const safeName = /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(original.name)
       ? original.name
       : "ActionError";

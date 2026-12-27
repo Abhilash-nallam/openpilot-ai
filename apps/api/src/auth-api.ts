@@ -996,6 +996,51 @@ export function createAuthApi(queue: unknown) {
     return context.json({ workflow });
   });
 
+  app.put("/workflows/:workflowId", async (context) => {
+    const tenantId = requestedTenant(context.req.raw);
+    const actor = await requireTenantActor(
+      context.req.raw,
+      context.env,
+      tenantId,
+      ["owner", "admin"],
+      "workflow:execute",
+    );
+    if (!actor) return context.json({ error: "forbidden" }, 403);
+    if (!context.env.DB)
+      return context.json({ error: "database_unavailable" }, 503);
+
+    const body = await safeJson(context.req.raw);
+    const definition = WorkflowDefinitionSchema.safeParse(body.definition);
+    if (!definition.success)
+      return context.json({ error: "invalid_workflow_definition" }, 400);
+
+    const workflowId = context.req.param("workflowId");
+    const existing = await context.env.DB.prepare(
+      "SELECT id FROM workflows WHERE tenant_id = ? AND id = ?",
+    )
+      .bind(actor.tenantId, workflowId)
+      .first<{ id: string }>();
+    if (!existing) return context.json({ error: "workflow_not_found" }, 404);
+
+    const now = new Date().toISOString();
+    await context.env.DB.prepare(
+      "UPDATE workflows SET definition_json = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
+    )
+      .bind(JSON.stringify(definition.data), now, actor.tenantId, workflowId)
+      .run();
+    await audit(context.env, {
+      tenantId: actor.tenantId,
+      userId: actor.userId,
+      actorType: actor.actorType,
+      action: "workflow.update",
+      resourceType: "workflow",
+      resourceId: workflowId,
+      requestId: context.get("requestId"),
+      outcome: "success",
+    });
+    return context.json({ ok: true, id: workflowId, definition: definition.data });
+  });
+
   app.post("/workflows/:workflowId/execute", async (context) => {
     const tenantId = requestedTenant(context.req.raw);
     const actor = await requireTenantActor(

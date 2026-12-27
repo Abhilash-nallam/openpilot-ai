@@ -35,8 +35,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Print Prettier output for Telegram action
-        run: pnpm exec prettier apps/api/src/workflow-actions.ts
       - run: pnpm lint
       - run: pnpm check-dashboard
       - run: pnpm test-dashboard
@@ -77,8 +75,8 @@ jobs:
           if (( ${#missing[@]} )); then
             {
               echo "## Preview deployment blocked"
-              echo "Configure the following in the GitHub Actions \`preview\` environment:"
-              printf -- '- \`%s\`\n' "${missing[@]}"
+              echo "Configure the following in the GitHub Actions `preview` environment:"
+              printf -- '- `%s`\n' "${missing[@]}"
             } >> "$GITHUB_STEP_SUMMARY"
             printf 'Missing required preview configuration: %s\n' "${missing[*]}" >&2
             exit 1
@@ -137,11 +135,11 @@ jobs:
           {
             echo "## Preview deployment"
             echo "- **URL:** $PREVIEW_URL"
-            echo "- **Worker:** \`openpilot-ai-preview\`"
-            echo "- **Database:** \`openpilot-ai-preview-db\`"
+            echo "- **Worker:** `openpilot-ai-preview`"
+            echo "- **Database:** `openpilot-ai-preview-db`"
             echo "- **Migrations:** applied to preview D1 only"
             echo "- **Smoke tests:** health, readiness, dashboard assets, and unauthenticated API behavior passed"
-            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo "- **Commit:** `${GITHUB_SHA}`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   browser-tests:

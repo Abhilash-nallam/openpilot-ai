@@ -68,7 +68,9 @@ export function createWorkflowQueueHandler(registry: PluginRegistry) {
         }
       } catch (error) {
         const original =
-          error instanceof Error ? error : new Error("Unknown queue consumer error");
+          error instanceof Error
+            ? error
+            : new Error("Unknown queue consumer error");
         const errorName = /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(original.name)
           ? original.name
           : "QueueConsumerError";

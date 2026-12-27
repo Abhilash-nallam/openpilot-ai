@@ -56,6 +56,7 @@ jobs:
       CLOUDFLARE_PREVIEW_DATABASE_ID: ${{ vars.CLOUDFLARE_PREVIEW_DATABASE_ID }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+      TELEGRAM_TRIGGER_ID: b2bc1a61-1ca6-4830-912a-72fffd70b913
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -75,6 +76,7 @@ jobs:
           [[ -n "$CLOUDFLARE_PREVIEW_DATABASE_ID" ]] || missing+=("Actions variable CLOUDFLARE_PREVIEW_DATABASE_ID")
           [[ -n "$TELEGRAM_BOT_TOKEN" ]] || missing+=("Actions secret TELEGRAM_BOT_TOKEN")
           [[ -n "$TELEGRAM_WEBHOOK_SECRET" ]] || missing+=("Actions secret TELEGRAM_WEBHOOK_SECRET (must match the preview Worker webhook secret)")
+          [[ -n "$TELEGRAM_TRIGGER_ID" ]] || missing+=("Preview Telegram trigger ID")
           if (( ${#missing[@]} )); then
             {
               echo "## Preview deployment blocked"
@@ -121,6 +123,11 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$TELEGRAM_WEBHOOK_SECRET" | pnpm exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --config wrangler.preview.deploy.jsonc
+      - name: Configure Telegram trigger ID on preview Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$TELEGRAM_TRIGGER_ID" | pnpm exec wrangler secret put TELEGRAM_TRIGGER_ID --config wrangler.preview.deploy.jsonc
       - name: Configure Telegram webhook on preview bot
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}

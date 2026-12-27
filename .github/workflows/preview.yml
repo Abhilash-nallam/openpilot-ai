@@ -78,7 +78,7 @@ jobs:
           if (( ${#missing[@]} )); then
             {
               echo "## Preview deployment blocked"
-              echo "Configure the following in the GitHub Actions `preview` environment:"
+              echo "Configure the following in the GitHub Actions preview environment:"
               printf -- '- `%s`\n' "${missing[@]}"
             } >> "$GITHUB_STEP_SUMMARY"
             printf 'Missing required preview configuration: %s\n' "${missing[*]}" >&2

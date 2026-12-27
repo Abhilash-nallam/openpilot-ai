@@ -5,10 +5,11 @@ import {
 } from "@openpilot/automation-engine/durable";
 import { PluginRegistry } from "@openpilot/plugin-sdk";
 
-import { utilityPlugin } from "./workflow-actions";
+import { telegramPlugin, utilityPlugin } from "./workflow-actions";
 
 export const pluginRegistry = new PluginRegistry();
 pluginRegistry.register(utilityPlugin);
+pluginRegistry.register(telegramPlugin);
 
 export interface AuthenticatedWorkflowActor {
   readonly tenantId: string;

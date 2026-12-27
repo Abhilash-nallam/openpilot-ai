@@ -40,17 +40,23 @@ describe("Telegram AI workflow action", () => {
   it("registers the free Workers AI reply action with bounded input", () => {
     const action = pluginRegistry.getAction("telegram", "aiReply")?.action;
     expect(action?.approvalPolicy).toBe("never");
-    expect(action?.inputSchema.safeParse({
-      message: "Hello OpenPilot",
-      chatId: "6069964318",
-    }).success).toBe(true);
-    expect(action?.inputSchema.safeParse({
-      message: "x".repeat(2001),
-      chatId: "6069964318",
-    }).success).toBe(false);
-    expect(action?.inputSchema.safeParse({
-      message: "Hello",
-      chatId: "not-a-chat-id",
-    }).success).toBe(false);
+    expect(
+      action?.inputSchema.safeParse({
+        message: "Hello OpenPilot",
+        chatId: "6069964318",
+      }).success,
+    ).toBe(true);
+    expect(
+      action?.inputSchema.safeParse({
+        message: "x".repeat(2001),
+        chatId: "6069964318",
+      }).success,
+    ).toBe(false);
+    expect(
+      action?.inputSchema.safeParse({
+        message: "Hello",
+        chatId: "not-a-chat-id",
+      }).success,
+    ).toBe(false);
   });
 });

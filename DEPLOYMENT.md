@@ -22,6 +22,13 @@ Configure the GitHub Actions `preview` environment with:
 - Secret `CLOUDFLARE_ACCOUNT_ID`.
 - Variable `CLOUDFLARE_PREVIEW_DATABASE_ID` — the UUID of
   `openpilot-ai-preview-db`.
+- Secret `TELEGRAM_BOT_TOKEN` — the token for the dedicated preview/test bot.
+- Secret `TELEGRAM_WEBHOOK_SECRET` — the webhook secret token used by both
+  Telegram `setWebhook` and the preview Worker; use the same value in both
+  places. The Preview workflow applies it as a Worker secret, registers
+  `https://openpilot-ai-preview.<account-subdomain>.workers.dev/events/telegram`,
+  and verifies the registered URL with `getWebhookInfo` without printing
+  credentials.
 
 Create these isolated Cloudflare Queues in the same account before deploying:
 

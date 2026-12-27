@@ -1038,7 +1038,11 @@ export function createAuthApi(queue: unknown) {
       requestId: context.get("requestId"),
       outcome: "success",
     });
-    return context.json({ ok: true, id: workflowId, definition: definition.data });
+    return context.json({
+      ok: true,
+      id: workflowId,
+      definition: definition.data,
+    });
   });
 
   app.post("/workflows/:workflowId/execute", async (context) => {

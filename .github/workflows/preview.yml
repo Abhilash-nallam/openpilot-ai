@@ -55,6 +55,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_PREVIEW_DATABASE_ID: ${{ vars.CLOUDFLARE_PREVIEW_DATABASE_ID }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -72,6 +73,8 @@ jobs:
           [[ -n "$CLOUDFLARE_API_TOKEN" ]] || missing+=("Actions secret CLOUDFLARE_PREVIEW_API_TOKEN or CLOUDFLARE_API_TOKEN")
           [[ -n "$CLOUDFLARE_ACCOUNT_ID" ]] || missing+=("Actions secret CLOUDFLARE_ACCOUNT_ID")
           [[ -n "$CLOUDFLARE_PREVIEW_DATABASE_ID" ]] || missing+=("Actions variable CLOUDFLARE_PREVIEW_DATABASE_ID")
+          [[ -n "$TELEGRAM_BOT_TOKEN" ]] || missing+=("Actions secret TELEGRAM_BOT_TOKEN")
+          [[ -n "$TELEGRAM_WEBHOOK_SECRET" ]] || missing+=("Actions secret TELEGRAM_WEBHOOK_SECRET (must match the preview Worker webhook secret)")
           if (( ${#missing[@]} )); then
             {
               echo "## Preview deployment blocked"
@@ -113,6 +116,35 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$TELEGRAM_BOT_TOKEN" | pnpm exec wrangler secret put TELEGRAM_BOT_TOKEN --config wrangler.preview.deploy.jsonc
+      - name: Configure Telegram webhook on preview bot
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="${PREVIEW_URL}/events/telegram"
+          payload_file="$RUNNER_TEMP/telegram-set-webhook.json"
+          response_file="$RUNNER_TEMP/telegram-set-webhook-response.json"
+          info_file="$RUNNER_TEMP/telegram-webhook-info.json"
+          trap 'rm -f "$payload_file" "$response_file" "$info_file"' EXIT
+          jq -n --arg url "$endpoint" --arg secret "$TELEGRAM_WEBHOOK_SECRET" \
+            '{url:$url,secret_token:$secret,allowed_updates:["message"],drop_pending_updates:false}' > "$payload_file"
+          curl --fail --silent --show-error \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+            -H 'Content-Type: application/json' --data-binary "@$payload_file" \
+            --output "$response_file"
+          jq -e '.ok == true and .result == true' "$response_file" >/dev/null
+          curl --fail --silent --show-error \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo" \
+            --output "$info_file"
+          jq -e --arg endpoint "$endpoint" \
+            '.ok == true and .result.url == $endpoint' "$info_file" >/dev/null
+          jq -r '"Telegram webhook verified: URL matches preview endpoint; pending updates: \(.result.pending_update_count // 0); last delivery error: \(.result.last_error_message // "none")"' "$info_file"
+      - name: Configure Telegram webhook secret on preview Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$TELEGRAM_WEBHOOK_SECRET" | pnpm exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --config wrangler.preview.deploy.jsonc
       - name: Run non-destructive smoke tests
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}

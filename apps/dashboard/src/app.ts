@@ -569,7 +569,7 @@ function workflowHistoryPage(): string {
   const workflow = state.selectedWorkflow;
   const runs = workflowRuns;
   const actionsEnabled = true;
-  return `${pageHeading(workflow?.name ?? "Workflow history", workflow ? `Created ${date(workflow.created_at)} · ${workflow.id}` : "Execution history for the selected workflow.", `<button class="button" data-action="back-workflows">Back to workflows</button>`)}${workflow ? `<section class="card" style="margin-bottom:14px"><div class="card-header"><div><h2>Definition</h2><p class="card-subtitle">Read-only: workflow updates are not available in the API.</p></div><button class="button primary" data-execute-workflow="${esc(workflow.id)}">Run workflow</button></div><pre class="code-block">${esc(prettyDefinition(workflow.definition_json))}</pre><p class="small-text">Runs execute registered plugin actions through the durable queue and approval engine.</p></section>` : ""}${loadingOrError()}<section class="card"><div class="card-header"><div><h2>Execution history</h2><p class="card-subtitle">Includes recorded retries and step-level errors in the run detail.</p></div></div>${actionsEnabled ? "" : ""}${runs.length ? runRows(runs.map((run) => ({ ...run, workflow_name: workflow?.name }))) : `<div class="empty-state"><strong>No executions recorded</strong><p>Execution history appears here when runs exist.</p></div>`}</section>`;
+  return `${pageHeading(workflow?.name ?? "Workflow history", workflow ? `Created ${date(workflow.created_at)} · ${workflow.id}` : "Execution history for the selected workflow.", `<button class="button" data-action="back-workflows">Back to workflows</button>`)}${workflow ? `<section class="card" style="margin-bottom:14px"><div class="card-header"><div><h2>Definition</h2><p class="card-subtitle">Owner/admin can safely update this workflow definition.</p></div><div class="button-row"><button class="button" data-action="configure-telegram-message">Use Telegram message as input</button><button class="button primary" data-execute-workflow="${esc(workflow.id)}">Run workflow</button></div></div><pre class="code-block">${esc(prettyDefinition(workflow.definition_json))}</pre><p class="small-text">Runs execute registered plugin actions through the durable queue and approval engine.</p></section>` : ""}${loadingOrError()}<section class="card"><div class="card-header"><div><h2>Execution history</h2><p class="card-subtitle">Includes recorded retries and step-level errors in the run detail.</p></div></div>${actionsEnabled ? "" : ""}${runs.length ? runRows(runs.map((run) => ({ ...run, workflow_name: workflow?.name }))) : `<div class="empty-state"><strong>No executions recorded</strong><p>Execution history appears here when runs exist.</p></div>`}</section>`;
 }
 
 let workflowRuns: Run[] = [];
@@ -826,6 +826,8 @@ root?.addEventListener("click", async (event) => {
       step.id = `step-${i + 1}`;
     });
     render();
+  } else if (action === "configure-telegram-message") {
+    await configureTelegramMessageInput();
   } else if (action === "validate-builder") {
     validateBuilder();
   } else if (action === "cancel-builder" || action === "back-workflows") {
@@ -858,6 +860,37 @@ root?.addEventListener("click", async (event) => {
   const cancelRunId = button.dataset.cancelRun;
   if (cancelRunId) await cancelRun(cancelRunId);
 });
+
+async function configureTelegramMessageInput(): Promise<void> {
+  const workflow = state.selectedWorkflow;
+  if (!workflow || !state.tenantId) return;
+  let definition: WorkflowDefinition;
+  try {
+    definition = JSON.parse(workflow.definition_json) as WorkflowDefinition;
+  } catch {
+    showNotice("Workflow definition is not valid JSON.", "error");
+    return;
+  }
+  const echoStep = definition.steps.find(
+    (step) => step.pluginId === "utility" && step.actionId === "echo",
+  );
+  if (!echoStep) {
+    showNotice("This workflow has no utility.echo step to configure.", "error");
+    return;
+  }
+  echoStep.input = { ...echoStep.input, message: "{{event.message}}" };
+  try {
+    const response = await api<{ definition: WorkflowDefinition }>(
+      `/workflows/${encodeURIComponent(workflow.id)}`,
+      { method: "PUT", tenantId: state.tenantId, body: { definition } },
+    );
+    workflow.definition_json = JSON.stringify(response.definition);
+    showNotice("Workflow now echoes the incoming Telegram message.");
+    render();
+  } catch (error) {
+    showNotice(errorMessage(error), "error");
+  }
+}
 
 function validateBuilder(): WorkflowDefinition | undefined {
   const definition = readBuilder();

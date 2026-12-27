@@ -10,6 +10,7 @@ export interface ActionExecutionContext {
   readonly requestId: string;
   readonly idempotencyKey: string;
   readonly signal: AbortSignal;
+  readonly runtime?: Readonly<Record<string, unknown>>;
 }
 
 export interface NativeAction {

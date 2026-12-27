@@ -693,7 +693,24 @@ export async function processWorkflowJob(
   let output: unknown;
   try {
     output = await executeNativeAction(action, resolvedInput, actionContext);
-  } catch {
+  } catch (error) {
+    const original = error instanceof Error ? error : new Error("Unknown action error");
+    const safeName = /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(original.name)
+      ? original.name
+      : "ActionError";
+    const safeMessage = original.message
+      .replace(/bot\d+:[A-Za-z0-9_-]+/gi, "[redacted]")
+      .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+      .replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]")
+      .slice(0, 180);
+    log(logger, "error", {
+      event: "workflow.step.action_failed",
+      tenant_id: run.tenant_id,
+      run_id: run.id,
+      step_id: step.id,
+      error_name: safeName,
+      error_message: safeMessage || "No error message provided.",
+    });
     await markStepAttemptFailed(database, run, job, step, logger);
     throw new Error("Workflow action failed and will be retried.");
   }

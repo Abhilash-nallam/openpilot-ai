@@ -116,6 +116,11 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$TELEGRAM_BOT_TOKEN" | pnpm exec wrangler secret put TELEGRAM_BOT_TOKEN --config wrangler.preview.deploy.jsonc
+      - name: Configure Telegram webhook secret on preview Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$TELEGRAM_WEBHOOK_SECRET" | pnpm exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --config wrangler.preview.deploy.jsonc
       - name: Configure Telegram webhook on preview bot
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
@@ -140,11 +145,6 @@ jobs:
           jq -e --arg endpoint "$endpoint" \
             '.ok == true and .result.url == $endpoint' "$info_file" >/dev/null
           jq -r '"Telegram webhook verified: URL matches preview endpoint; pending updates: \(.result.pending_update_count // 0); last delivery error: \(.result.last_error_message // "none")"' "$info_file"
-      - name: Configure Telegram webhook secret on preview Worker
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s' "$TELEGRAM_WEBHOOK_SECRET" | pnpm exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --config wrangler.preview.deploy.jsonc
       - name: Run non-destructive smoke tests
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}

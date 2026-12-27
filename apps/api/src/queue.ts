@@ -66,11 +66,23 @@ export function createWorkflowQueueHandler(registry: PluginRegistry) {
           }
           message.ack();
         }
-      } catch {
+      } catch (error) {
+        const original =
+          error instanceof Error ? error : new Error("Unknown queue consumer error");
+        const errorName = /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(original.name)
+          ? original.name
+          : "QueueConsumerError";
+        const errorMessage = original.message
+          .replace(/bot\\d+:[A-Za-z0-9_-]+/gi, "[redacted]")
+          .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
+          .replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]")
+          .slice(0, 180);
         logger.error({
           event: "workflow.job.consumer_error",
           queue_message_id: message.id,
           attempt: message.attempts,
+          error_name: errorName,
+          error_message: errorMessage || "No error message provided.",
         });
         message.retry({
           delaySeconds: Math.min(60, 2 ** Math.min(message.attempts, 6)),

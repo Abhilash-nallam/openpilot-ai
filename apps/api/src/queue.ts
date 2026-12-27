@@ -11,6 +11,8 @@ const deadLetterQueueName = "openpilot-ai-workflows-dlq";
 interface QueueEnvironment {
   readonly DB?: D1Database;
   readonly WORKFLOW_QUEUE?: Queue<WorkflowJobMessage>;
+  readonly AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
+  readonly TELEGRAM_BOT_TOKEN?: string;
 }
 
 const logger: StructuredWorkflowLogger = {
@@ -45,6 +47,7 @@ export function createWorkflowQueueHandler(registry: PluginRegistry) {
           env.WORKFLOW_QUEUE,
           message.body,
           logger,
+          { DB: env.DB, AI: env.AI, TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN },
         );
         if (result === "busy") {
           message.retry({ delaySeconds: 30 });

@@ -1,4 +1,4 @@
-name: Fix durable.ts formatting
+name: Fix workflow source formatting
 
 on:
   workflow_dispatch:
@@ -8,12 +8,13 @@ on:
     paths:
       - .github/workflows/fix-durable-formatting.yml
       - packages/automation-engine/src/durable.ts
+      - apps/api/src/queue.ts
 
 permissions:
   contents: write
 
 concurrency:
-  group: fix-durable-formatting
+  group: fix-workflow-source-formatting
   cancel-in-progress: false
 
 jobs:
@@ -41,17 +42,17 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Format only durable.ts
-        run: pnpm exec prettier --write packages/automation-engine/src/durable.ts
+      - name: Format workflow source files
+        run: pnpm exec prettier --write packages/automation-engine/src/durable.ts apps/api/src/queue.ts
 
-      - name: Commit formatting-only change
+      - name: Commit formatting-only changes
         run: |
-          if git diff --quiet -- packages/automation-engine/src/durable.ts; then
-            echo "durable.ts is already formatted."
+          if git diff --quiet -- packages/automation-engine/src/durable.ts apps/api/src/queue.ts; then
+            echo "Workflow source files are already formatted."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packages/automation-engine/src/durable.ts
-          git commit -m "Format durable workflow engine"
+          git add packages/automation-engine/src/durable.ts apps/api/src/queue.ts
+          git commit -m "Format workflow queue source"
           git push origin HEAD:feature/core-foundation

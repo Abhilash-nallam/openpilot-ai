@@ -24,7 +24,13 @@ interface ActionRuntime {
 const aiReplyInput = z
   .object({
     message: z.string().trim().min(1).max(2000),
-    // Workflow event templates are resolved before execution and validated again.\n    chatId: z.string().refine(\n      (value) =>\n        /^-?\d{1,20}$/.test(value) ||\n        /^\{\{event\\.[A-Za-z0-9_.-]+\}\}$/.test(value),\n      "Expected a Telegram chat ID or an event template.",\n    ),
+    // Workflow event templates are resolved before execution and validated again.
+    chatId: z.string().refine(
+      (value) =>
+        /^-?\d{1,20}$/.test(value) ||
+        /^\{\{event\.[A-Za-z0-9_.-]+\}\}$/.test(value),
+      "Expected a Telegram chat ID or an event template.",
+    ),
   })
   .strict();
 

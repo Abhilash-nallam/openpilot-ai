@@ -49,6 +49,7 @@ jobs:
           echo "::add-mask::$telegram_secret"
           printf '%s' "$telegram_secret" | pnpm exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --config wrangler.preview.deploy.jsonc
           printf '%s' "$TELEGRAM_TRIGGER_ID" | pnpm exec wrangler secret put TELEGRAM_TRIGGER_ID --config wrangler.preview.deploy.jsonc
+          printf '%s' "$TELEGRAM_BOT_TOKEN" | pnpm exec wrangler secret put TELEGRAM_BOT_TOKEN --config wrangler.preview.deploy.jsonc
           echo "TELEGRAM_WEBHOOK_SECRET=$telegram_secret" >> "$GITHUB_ENV"
       - name: Register Telegram webhook
         shell: bash

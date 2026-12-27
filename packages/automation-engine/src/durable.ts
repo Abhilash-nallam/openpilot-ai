@@ -380,6 +380,7 @@ export async function processWorkflowJob(
   queue: WorkflowQueueProducer,
   messageInput: unknown,
   logger?: StructuredWorkflowLogger,
+  runtime?: Readonly<Record<string, unknown>>,
 ): Promise<"processed" | "duplicate" | "busy" | "invalid"> {
   const parsedMessage = WorkflowJobMessageSchema.safeParse(messageInput);
   if (!parsedMessage.success) return "invalid";
@@ -687,6 +688,7 @@ export async function processWorkflowJob(
     requestId: `queue:${job.id}`,
     idempotencyKey: actionIdempotencyKey,
     signal: AbortSignal.timeout(110_000),
+    runtime,
   };
   let output: unknown;
   try {

@@ -1,6 +1,7 @@
 name: Fix durable.ts formatting
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/core-foundation

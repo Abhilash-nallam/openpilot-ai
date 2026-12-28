@@ -42,16 +42,41 @@ const aiReplyOutput = z
   .strict();
 
 const freePlanModel = "@cf/google/gemma-4-26b-a4b-it";
-const quotaReply = "Thanks for your message! I have reached today’s free AI usage limit. Please try again after 5:30 AM IST.";
+const quotaReply =
+  "Thanks for your message! I have reached today’s free AI usage limit. Please try again after 5:30 AM IST.";
 
-async function sendTelegramMessage(chatId: string, text: string, runtime: ActionRuntime, signal: AbortSignal): Promise<void> {
-  const response = await fetch("https://api.telegram.org/bot" + runtime.TELEGRAM_BOT_TOKEN + "/sendMessage", {
-    method: "POST", headers: { "content-type": "application/json" }, signal,
-    body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
-  });
-  if (!response.ok) throw new Error("Telegram message delivery failed.");
+async function sendTelegramMessage(
+  chatId: string,
+  text: string,
+  runtime: ActionRuntime,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await fetch(
+    "https://api.telegram.org/bot" +
+      runtime.TELEGRAM_BOT_TOKEN +
+      "/sendMessage",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        disable_web_page_preview: true,
+      }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error("Telegram message delivery failed.");
+  }
   const result: unknown = await response.json();
-  if (!result || typeof result !== "object" || (result as { ok?: unknown }).ok !== true) throw new Error("Telegram rejected the reply.");
+  if (
+    !result ||
+    typeof result !== "object" ||
+    (result as { ok?: unknown }).ok !== true
+  ) {
+    throw new Error("Telegram rejected the reply.");
+  }
 }
 
 async function generateAndSendTelegramReply(

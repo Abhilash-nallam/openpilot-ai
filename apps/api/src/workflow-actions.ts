@@ -35,7 +35,7 @@ const aiReplyInput = z
 const aiReplyOutput = z
   .object({
     reply: z.string(),
-    provider: z.literal("cloudflare-workers-ai"),
+    provider: z.enum(["cloudflare-workers-ai", "openpilot-limit"]),
     model: z.string(),
     delivered: z.boolean(),
   })
@@ -43,6 +43,17 @@ const aiReplyOutput = z
 
 const freePlanModel = "@cf/google/gemma-4-26b-a4b-it";
 const dailyRequestLimit = 10;
+const quotaReply = "Thanks for your message! I have reached today’s free AI usage limit. Please try again after 5:30 AM IST.";
+
+async function sendTelegramMessage(chatId: string, text: string, runtime: ActionRuntime, signal: AbortSignal): Promise<void> {
+  const response = await fetch("https://api.telegram.org/bot" + runtime.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+    method: "POST", headers: { "content-type": "application/json" }, signal,
+    body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+  });
+  if (!response.ok) throw new Error("Telegram message delivery failed.");
+  const result: unknown = await response.json();
+  if (!result || typeof result !== "object" || (result as { ok?: unknown }).ok !== true) throw new Error("Telegram rejected the reply.");
+}
 
 async function generateAndSendTelegramReply(
   input: z.infer<typeof aiReplyInput>,
@@ -54,13 +65,17 @@ async function generateAndSendTelegramReply(
   }
 
   const day = new Date().toISOString().slice(0, 10);
-  const quota = await runtime.DB.prepare(
-    "INSERT INTO workers_ai_daily_usage (usage_date, request_count) VALUES (?, 1) ON CONFLICT(usage_date) DO UPDATE SET request_count = request_count + 1 WHERE request_count < ? RETURNING request_count",
-  )
-    .bind(day, dailyRequestLimit)
-    .first<{ request_count: number }>();
-  if (!quota) {
-    throw new Error("OpenPilot daily AI request limit reached.");
+  try {
+    await runtime.DB.batch([
+      runtime.DB.prepare("INSERT OR IGNORE INTO workers_ai_daily_usage (usage_date, request_count) VALUES (?, 0)").bind(day),
+      runtime.DB.prepare("INSERT OR IGNORE INTO workers_ai_daily_usage_requests (usage_date, idempotency_key) VALUES (?, ?)").bind(day, context.idempotencyKey),
+    ]);
+  } catch (error) {
+    if (String(error).includes("OpenPilot daily AI request limit reached")) {
+      await sendTelegramMessage(input.chatId, quotaReply, runtime, context.signal);
+      return { reply: quotaReply, provider: "openpilot-limit", model: "none", delivered: true };
+    }
+    throw error;
   }
 
   const generated = await runtime.AI.run(freePlanModel, {
@@ -88,32 +103,7 @@ async function generateAndSendTelegramReply(
     throw new Error("Workers AI returned an empty response.");
   }
 
-  const response = await fetch(
-    "https://api.telegram.org/bot" +
-      runtime.TELEGRAM_BOT_TOKEN +
-      "/sendMessage",
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      signal: context.signal,
-      body: JSON.stringify({
-        chat_id: input.chatId,
-        text: reply,
-        disable_web_page_preview: true,
-      }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error("Telegram message delivery failed.");
-  }
-  const telegramResult: unknown = await response.json();
-  if (
-    !telegramResult ||
-    typeof telegramResult !== "object" ||
-    (telegramResult as { ok?: unknown }).ok !== true
-  ) {
-    throw new Error("Telegram rejected the reply.");
-  }
+  await sendTelegramMessage(input.chatId, reply, runtime, context.signal);
 
   return {
     reply,

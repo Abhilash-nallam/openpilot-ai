@@ -91,13 +91,29 @@ async function generateAndSendTelegramReply(
   const day = new Date().toISOString().slice(0, 10);
   try {
     await runtime.DB.batch([
-      runtime.DB.prepare("INSERT OR IGNORE INTO workers_ai_daily_usage (usage_date, request_count) VALUES (?, 0)").bind(day),
-      runtime.DB.prepare("INSERT OR IGNORE INTO workers_ai_daily_usage_requests (usage_date, idempotency_key) VALUES (?, ?)").bind(day, context.idempotencyKey),
+      runtime.DB.prepare(
+        "INSERT OR IGNORE INTO workers_ai_daily_usage (usage_date, request_count) VALUES (?, 0)",
+      ).bind(day),
+      runtime.DB.prepare(
+        "INSERT OR IGNORE INTO workers_ai_daily_usage_requests (usage_date, idempotency_key) VALUES (?, ?)",
+      ).bind(day, context.idempotencyKey),
     ]);
   } catch (error) {
-    if (String(error).includes("OpenPilot daily AI request limit reached")) {
-      await sendTelegramMessage(input.chatId, quotaReply, runtime, context.signal);
-      return { reply: quotaReply, provider: "openpilot-limit", model: "none", delivered: true };
+    if (
+      String(error).includes("OpenPilot daily AI request limit reached")
+    ) {
+      await sendTelegramMessage(
+        input.chatId,
+        quotaReply,
+        runtime,
+        context.signal,
+      );
+      return {
+        reply: quotaReply,
+        provider: "openpilot-limit",
+        model: "none",
+        delivered: true,
+      };
     }
     throw error;
   }

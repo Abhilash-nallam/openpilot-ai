@@ -42,7 +42,6 @@ const aiReplyOutput = z
   .strict();
 
 const freePlanModel = "@cf/google/gemma-4-26b-a4b-it";
-const dailyRequestLimit = 10;
 const quotaReply = "Thanks for your message! I have reached today’s free AI usage limit. Please try again after 5:30 AM IST.";
 
 async function sendTelegramMessage(chatId: string, text: string, runtime: ActionRuntime, signal: AbortSignal): Promise<void> {

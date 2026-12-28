@@ -99,9 +99,7 @@ async function generateAndSendTelegramReply(
       ).bind(day, context.idempotencyKey),
     ]);
   } catch (error) {
-    if (
-      String(error).includes("OpenPilot daily AI request limit reached")
-    ) {
+    if (String(error).includes("OpenPilot daily AI request limit reached")) {
       await sendTelegramMessage(
         input.chatId,
         quotaReply,

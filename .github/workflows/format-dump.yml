@@ -23,3 +23,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Print exact Prettier output
         run: pnpm exec prettier apps/api/src/workflow-actions.ts
+
+# trigger exact formatter output

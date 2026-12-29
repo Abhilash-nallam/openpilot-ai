@@ -134,28 +134,34 @@ const worker: ExportedHandler<Env["Bindings"], WorkflowJobMessage> = {
     return queueHandler(batch, env);
   },
   scheduled(_event, env, executionContext) {
-    if (!env.DB || !env.WORKFLOW_QUEUE) {
-      console.error(
-        JSON.stringify({ event: "workflow.outbox.binding_missing" }),
-      );
+    if (!env.DB) {
+      console.error(JSON.stringify({ event: "event_x.cron_database_missing" }));
       return;
     }
 
     const database = env.DB;
-    const queue = env.WORKFLOW_QUEUE;
-    executionContext.waitUntil(
-      Promise.all([
-        recoverExpiredWorkflowJobs(database, queue, 100),
+    const tasks: Promise<unknown>[] = [
+      processDueEventReminders(
+        { DB: database, TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN },
+        100,
+      ),
+    ];
+
+    if (env.WORKFLOW_QUEUE) {
+      tasks.push(
+        recoverExpiredWorkflowJobs(database, env.WORKFLOW_QUEUE, 100),
         processDueScheduledTriggers(
-          { DB: database, WORKFLOW_QUEUE: queue },
+          { DB: database, WORKFLOW_QUEUE: env.WORKFLOW_QUEUE },
           100,
         ),
-        processDueEventReminders(
-          { DB: database, TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN },
-          100,
-        ),
-      ]),
-    );
+      );
+    } else {
+      console.error(
+        JSON.stringify({ event: "workflow.outbox.queue_missing", event_x_reminders: "still_running" }),
+      );
+    }
+
+    executionContext.waitUntil(Promise.all(tasks));
   },
 };
 

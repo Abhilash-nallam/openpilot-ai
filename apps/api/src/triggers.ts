@@ -4,6 +4,7 @@ import {
   type WorkflowJobMessage,
 } from "@openpilot/automation-engine/durable";
 import { pluginRegistry } from "./workflows";
+import { handleEventReminderMessage } from "./event-reminders";
 
 export interface TriggerEnvironment {
   readonly DB?: D1Database;
@@ -180,6 +181,7 @@ export async function handleWebhookEvent(
 }
 
 export interface TelegramTriggerEnvironment extends TriggerEnvironment {
+  readonly TELEGRAM_BOT_TOKEN?: string;
   readonly TELEGRAM_WEBHOOK_SECRET?: string;
   readonly TELEGRAM_TRIGGER_ID?: string;
 }
@@ -244,6 +246,9 @@ export async function handleTelegramUpdate(
       status: 200,
       body: { ok: true, ignored: true, reason: "message_too_long" },
     };
+  if (await handleEventReminderMessage(env, String(chat.id), text)) {
+    return { status: 200, body: { ok: true, eventX: true, updateId } };
+  }
   const triggerId = env.TELEGRAM_TRIGGER_ID;
   if (!triggerId)
     return { status: 503, body: { error: "telegram_trigger_not_configured" } };

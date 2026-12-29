@@ -186,6 +186,7 @@ export interface TelegramTriggerEnvironment extends TriggerEnvironment {
   readonly TELEGRAM_TRIGGER_ID?: string;
 }
 
+// prettier-ignore
 export async function handleTelegramUpdate(
   env: TelegramTriggerEnvironment,
   request: Request,

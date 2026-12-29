@@ -246,9 +246,12 @@ export async function handleTelegramUpdate(
       status: 200,
       body: { ok: true, ignored: true, reason: "message_too_long" },
     };
-  if (await handleEventReminderMessage(env, String(chat.id), text)) {
+  const chatId = String(chat.id);
+  if (await handleEventReminderMessage(env, chatId, text)) {
     return { status: 200, body: { ok: true, eventX: true, updateId } };
   }
+  await handleEventReminderMessage(env, chatId, "/help");
+  return { status: 200, body: { ok: true, eventX: true, updateId } };
   const triggerId = env.TELEGRAM_TRIGGER_ID;
   if (!triggerId)
     return { status: 503, body: { error: "telegram_trigger_not_configured" } };

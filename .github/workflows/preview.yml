@@ -162,7 +162,7 @@ jobs:
           ready="$(curl --fail --silent --show-error "$PREVIEW_URL/ready")"
           [[ "$health" == *'"status":"ok"'* ]]
           [[ "$ready" == *'"status":"ready"'* ]]
-          curl --fail --silent --show-error "$PREVIEW_URL/" | grep -q '<title>OpenPilot AI</title>'
+          curl --fail --silent --show-error "$PREVIEW_URL/" | grep -q '<title>Event-X | Event Reminders</title>'
           app_asset="$(curl --fail --silent --show-error "$PREVIEW_URL/app.js")"
           [[ "$app_asset" == *"bootstrap();"* ]]
           api_asset="$(curl --fail --silent --show-error "$PREVIEW_URL/api.js")"

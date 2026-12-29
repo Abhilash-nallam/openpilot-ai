@@ -252,48 +252,7 @@ export async function handleTelegramUpdate(
   }
   await handleEventReminderMessage(env, chatId, "/help");
   return { status: 200, body: { ok: true, eventX: true, updateId } };
-  const triggerId = env.TELEGRAM_TRIGGER_ID;
-  if (!triggerId)
-    return { status: 503, body: { error: "telegram_trigger_not_configured" } };
-  const trigger = await env.DB.prepare(
-    `SELECT id, tenant_id, workflow_id, created_by_user_id
-     FROM workflow_triggers
-     WHERE id = ? AND trigger_type = 'webhook' AND enabled = 1`,
-  )
-    .bind(triggerId)
-    .first<TriggerOwner>();
-  if (!trigger)
-    return { status: 404, body: { error: "telegram_trigger_not_found" } };
-  try {
-    await createTriggerRun(env, trigger, `telegram-update:${updateId}`, {
-      event: "message.received",
-      message: text,
-      source: "telegram",
-      telegram: {
-        chatId: String(chat.id),
-        userId: sender?.id === undefined ? null : String(sender.id),
-        username: typeof sender?.username === "string" ? sender.username : null,
-        messageId:
-          message?.message_id === undefined ? null : String(message.message_id),
-      },
-    });
-    const now = new Date().toISOString();
-    await env.DB.prepare(
-      "UPDATE workflow_triggers SET last_fired_at = ?, updated_at = ? WHERE id = ?",
-    )
-      .bind(now, now, triggerId)
-      .run();
-    return { status: 202, body: { ok: true, accepted: true, updateId } };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        event: "telegram.trigger.dispatch_failed",
-        trigger_id: triggerId,
-        error: error instanceof Error ? error.message : "unknown_error",
-      }),
-    );
-    return { status: 500, body: { error: "workflow_dispatch_failed" } };
-  }
+
 }
 
 export async function processDueScheduledTriggers(

@@ -38,7 +38,7 @@ async function sendEventTelegramMessage(
 }
 
 function parseIstDateTime(value: string): string | null {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})\\s+(\\d{2}):(\\d{2})$/.exec(value.trim());
+  const match = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(value.trim());
   if (!match) return null;
   const [, year, month, day, hour, minute] = match;
   const local = new Date(`${year}-${month}-${day}T${hour}:${minute}:00+05:30`);
@@ -68,7 +68,7 @@ export async function handleEventReminderMessage(
 ): Promise<boolean> {
   if (!env.DB || !env.TELEGRAM_BOT_TOKEN) return false;
   const text = message.trim();
-  const command = text.split(/\\s+/, 1)[0].toLowerCase();
+  const command = text.split(/\s+/, 1)[0].toLowerCase();
 
   if (command === "/start" || command === "/help") {
     await sendEventTelegramMessage(env.TELEGRAM_BOT_TOKEN, chatId, eventHelp);

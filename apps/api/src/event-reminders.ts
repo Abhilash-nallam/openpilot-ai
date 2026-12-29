@@ -21,7 +21,9 @@ const eventHelp =
   "/done ID — mark an event complete\n" +
   "/cancel ID — cancel a reminder\n" +
   "/help — show this help\n\n" +
-  "Times use India Standard Time (IST).";
+  "Times use India Standard Time (IST).\\n\\n" +
+  "Examples: 2026-12-30 09:00 or 2026-12-30 16:37.\\n" +
+  "You can also use: 30-12-2026 4:37 PM.";
 
 // prettier-ignore
 async function sendEventTelegramMessage(
@@ -43,20 +45,30 @@ async function sendEventTelegramMessage(
 
 // prettier-ignore
 function parseIstDateTime(value: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(value.trim());
-  if (!match) return null;
-  const [, year, month, day, hour, minute] = match;
-  const calendar = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  const input = value.trim();
+  const iso = /^(\\d{4})-(\\d{2})-(\\d{2})\\s+(\\d{1,2}):(\\d{2})$/.exec(input);
+  const local = /^(\\d{1,2})[-/](\\d{1,2})[-/](\\d{4})\\s+(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$/i.exec(input);
+  if (!iso && !local) return null;
+  const year = Number(iso?.[1] ?? local?.[3]);
+  const month = Number(iso?.[2] ?? local?.[2]);
+  const day = Number(iso?.[3] ?? local?.[1]);
+  let hour = Number(iso?.[4] ?? local?.[4]);
+  const minute = Number(iso?.[5] ?? local?.[5]);
+  const meridiem = local?.[6]?.toUpperCase();
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (meridiem === "PM" ? 12 : 0);
+  }
+  const calendar = new Date(Date.UTC(year, month - 1, day));
   if (
-    calendar.getUTCFullYear() !== Number(year) ||
-    calendar.getUTCMonth() !== Number(month) - 1 ||
-    calendar.getUTCDate() !== Number(day) ||
-    Number(hour) > 23 ||
-    Number(minute) > 59
+    calendar.getUTCFullYear() !== year ||
+    calendar.getUTCMonth() !== month - 1 ||
+    calendar.getUTCDate() !== day ||
+    hour > 23 ||
+    minute > 59
   ) return null;
   return new Date(
-    Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)) -
-      330 * 60_000,
+    Date.UTC(year, month - 1, day, hour, minute) - 330 * 60_000,
   ).toISOString();
 }
 
@@ -139,7 +151,7 @@ export async function handleEventReminderMessage(
     }
     const scheduledAt = parseIstDateTime(text);
     if (!scheduledAt || scheduledAt <= new Date().toISOString()) {
-      await sendEventTelegramMessage(env.TELEGRAM_BOT_TOKEN, chatId, "That date/time is invalid or in the past. Please send YYYY-MM-DD HH:mm in IST.");
+      await sendEventTelegramMessage(env.TELEGRAM_BOT_TOKEN, chatId, "That date/time is invalid or in the past.\\n\\nUse 2026-12-30 16:37 or 30-12-2026 4:37 PM.\\nTime zone: India (IST).");
       return true;
     }
     const id = crypto.randomUUID().slice(0, 8);
@@ -198,14 +210,15 @@ export async function processDueEventReminders(
 ): Promise<number> {
   if (!env.DB || !env.TELEGRAM_BOT_TOKEN) return 0;
   const now = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 3 * 60_000).toISOString();
   const due = await env.DB.prepare(
-    "SELECT id, chat_id, title, scheduled_at FROM event_x_events WHERE status = 'scheduled' AND scheduled_at <= ? ORDER BY scheduled_at LIMIT ?",
-  ).bind(now, Math.min(Math.max(Math.trunc(limit), 1), 100)).all<EventReminderRow>();
+    "SELECT id, chat_id, title, scheduled_at FROM event_x_events WHERE (status = 'scheduled' AND scheduled_at <= ?) OR (status = 'sending' AND updated_at <= ?) ORDER BY scheduled_at LIMIT ?",
+  ).bind(now, staleBefore, Math.min(Math.max(Math.trunc(limit), 1), 100)).all<EventReminderRow>();
   let delivered = 0;
   for (const event of due.results) {
     const claimed = await env.DB.prepare(
-      "UPDATE event_x_events SET status = 'sending', updated_at = ? WHERE id = ? AND status = 'scheduled'",
-    ).bind(now, event.id).run();
+      "UPDATE event_x_events SET status = 'sending', updated_at = ? WHERE id = ? AND ((status = 'scheduled' AND scheduled_at <= ?) OR (status = 'sending' AND updated_at <= ?))",
+    ).bind(now, event.id, now, staleBefore).run();
     if (!claimed.meta.changes) continue;
     try {
       await sendEventTelegramMessage(

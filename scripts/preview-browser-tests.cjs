@@ -146,7 +146,7 @@ async function main() {
     await page.unrouteAll();
     assert.equal(
       await page.title(),
-      "OpenPilot AI",
+      "Event-X | Event Reminders",
       "Dashboard document title should be present.",
     );
 

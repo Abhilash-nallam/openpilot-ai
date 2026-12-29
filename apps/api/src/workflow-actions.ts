@@ -45,6 +45,19 @@ const freePlanModel = "@cf/google/gemma-4-26b-a4b-it";
 const quotaReply =
   "Thanks for your message! I have reached today’s free AI usage limit. Please try again after 5:30 AM IST.";
 
+function extractGeneratedText(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  const result = value as {
+    response?: unknown;
+    choices?: Array<{
+      message?: { content?: unknown };
+    }>;
+  };
+  if (typeof result.response === "string") return result.response;
+  const content = result.choices?.[0]?.message?.content;
+  return typeof content === "string" ? content : null;
+}
+
 async function sendTelegramMessage(
   chatId: string,
   text: string,
@@ -125,18 +138,14 @@ async function generateAndSendTelegramReply(
       },
       { role: "user", content: input.message },
     ],
-    max_tokens: 160,
+    max_completion_tokens: 160,
+    chat_template_kwargs: { enable_thinking: false },
   });
-  if (
-    !generated ||
-    typeof generated !== "object" ||
-    typeof (generated as { response?: unknown }).response !== "string"
-  ) {
-    throw new Error("Workers AI returned an invalid response.");
+  const generatedText = extractGeneratedText(generated);
+  if (generatedText === null) {
+    throw new Error("Workers AI returned an unsupported response format.");
   }
-  const reply = (generated as { response: string }).response
-    .trim()
-    .slice(0, 3500);
+  const reply = generatedText.trim().slice(0, 3500);
   if (!reply) {
     throw new Error("Workers AI returned an empty response.");
   }

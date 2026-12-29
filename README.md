@@ -1,16 +1,33 @@
-# OpenPilot AI
+# Event-X
 
 <p align="center">
   <img width="250" height="250" alt="Neon Event-X Calendar Icon" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
 </p>
 
-OpenPilot AI is a Cloudflare-first foundation for tenant-scoped AI automation.
+Event-X is a lightweight Telegram event reminder service, powered by the OpenPilot AI Cloudflare foundation. Create an event, choose its date and time, and receive an automatic Telegram notification when it is due.
 It includes deterministic AI planning, validated native plugins, a D1-backed
 durable workflow engine, Queue/outbox execution, authentication, workspaces,
 invitations, API keys, audit events, and Cloudflare Workers deployment
 scaffolding. The authenticated web dashboard is served as Worker static assets
 and consumes the existing session, workspace, workflow, approval, and API-key
 endpoints.
+
+
+
+## Event-X Telegram reminders
+
+Event-X keeps event scheduling simple. Open the Telegram bot and use:
+
+- `/remind` — create an event through two short prompts.
+- `/remind Event name | YYYY-MM-DD HH:mm` — create an event in one message.
+- `/events` — list upcoming reminders.
+- `/done EVENT_ID` — mark a reminder complete.
+- `/cancel EVENT_ID` — cancel a reminder.
+- `/help` — show the command guide.
+
+Reminder times use **Asia/Kolkata (IST)**. Cloudflare D1 stores reminders and the existing every-minute Cron Trigger delivers due Telegram notifications. Reminder delivery therefore runs independently of an open Telegram session. The Event-X reminder service does not need an AI model call.
+
+See [Event-X setup and operations](docs/event-x.md).
 
 ## Requirements
 

@@ -192,7 +192,7 @@ export function securityHeaders(response: Response): Response {
   headers.set("Cross-Origin-Resource-Policy", "same-origin");
   headers.set(
     "Content-Security-Policy",
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://github.com https://githubusercontent.com; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://github.com https://githubusercontent.com https://github-production-user-asset-6210df.s3.amazonaws.com; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   );
   return new Response(response.body, {
     status: response.status,

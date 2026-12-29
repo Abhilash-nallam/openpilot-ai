@@ -157,7 +157,10 @@ const worker: ExportedHandler<Env["Bindings"], WorkflowJobMessage> = {
       );
     } else {
       console.error(
-        JSON.stringify({ event: "workflow.outbox.queue_missing", event_x_reminders: "still_running" }),
+        JSON.stringify({
+          event: "workflow.outbox.queue_missing",
+          event_x_reminders: "still_running",
+        }),
       );
     }
 

@@ -9,6 +9,7 @@ import { createWorkflowQueueHandler } from "./queue";
 import { pluginRegistry } from "./workflows";
 import { createAuthApi } from "./auth-api";
 import { handleTelegramUpdate, processDueScheduledTriggers } from "./triggers";
+import { processDueEventReminders } from "./event-reminders";
 import {
   correlationId,
   corsHeaders,
@@ -147,6 +148,10 @@ const worker: ExportedHandler<Env["Bindings"], WorkflowJobMessage> = {
         recoverExpiredWorkflowJobs(database, queue, 100),
         processDueScheduledTriggers(
           { DB: database, WORKFLOW_QUEUE: queue },
+          100,
+        ),
+        processDueEventReminders(
+          { DB: database, TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN },
           100,
         ),
       ]),

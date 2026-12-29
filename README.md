@@ -4,15 +4,13 @@
   <img width="250" height="250" alt="Neon Event-X Calendar Icon" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
 </p>
 
-Event-X is a lightweight Telegram event reminder service, powered by the OpenPilot AI Cloudflare foundation. Create an event, choose its date and time, and receive an automatic Telegram notification when it is due.
+Event-X is a lightweight Telegram event reminder service powered by the OpenPilot AI Cloudflare foundation. Create an event, choose its date and time, and receive an automatic Telegram notification when it is due.
 It includes deterministic AI planning, validated native plugins, a D1-backed
 durable workflow engine, Queue/outbox execution, authentication, workspaces,
 invitations, API keys, audit events, and Cloudflare Workers deployment
 scaffolding. The authenticated web dashboard is served as Worker static assets
 and consumes the existing session, workspace, workflow, approval, and API-key
 endpoints.
-
-
 
 ## Event-X Telegram reminders
 

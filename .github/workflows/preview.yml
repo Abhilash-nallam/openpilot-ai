@@ -163,6 +163,7 @@ jobs:
           [[ "$health" == *'"status":"ok"'* ]]
           [[ "$ready" == *'"status":"ready"'* ]]
           curl --fail --silent --show-error "$PREVIEW_URL/" | grep -q '<title>Event-X | Event Reminders</title>'
+          curl --fail --silent --show-error "$PREVIEW_URL/event-x-icon.svg" | grep -q '<svg'
           app_asset="$(curl --fail --silent --show-error "$PREVIEW_URL/app.js")"
           [[ "$app_asset" == *"bootstrap();"* ]]
           api_asset="$(curl --fail --silent --show-error "$PREVIEW_URL/api.js")"

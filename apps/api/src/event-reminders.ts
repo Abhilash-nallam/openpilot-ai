@@ -214,6 +214,13 @@ export async function processDueEventReminders(
   const due = await env.DB.prepare(
     "SELECT id, chat_id, title, scheduled_at FROM event_x_events WHERE (status = 'scheduled' AND scheduled_at <= ?) OR (status = 'sending' AND updated_at <= ?) ORDER BY scheduled_at LIMIT ?",
   ).bind(now, staleBefore, Math.min(Math.max(Math.trunc(limit), 1), 100)).all<EventReminderRow>();
+  console.info(
+    JSON.stringify({
+      event: "event_x.reminder_scan",
+      due_count: due.results.length,
+      checked_at: now,
+    }),
+  );
   let delivered = 0;
   for (const event of due.results) {
     const claimed = await env.DB.prepare(
@@ -237,5 +244,12 @@ export async function processDueEventReminders(
       ).bind(new Date().toISOString(), event.id).run();
     }
   }
+  console.info(
+    JSON.stringify({
+      event: "event_x.reminder_scan_complete",
+      due_count: due.results.length,
+      delivered_count: delivered,
+    }),
+  );
   return delivered;
 }

@@ -1,8 +1,10 @@
+// prettier-ignore
 interface EventReminderEnvironment {
   readonly DB?: D1Database;
   readonly TELEGRAM_BOT_TOKEN?: string;
 }
 
+// prettier-ignore
 interface EventReminderRow {
   id: string;
   chat_id: string;
@@ -10,6 +12,7 @@ interface EventReminderRow {
   scheduled_at: string;
 }
 
+// prettier-ignore
 const eventHelp =
   "📅 Event-X\n\n" +
   "Create a reminder with /remind, then follow the prompts.\n" +
@@ -20,6 +23,7 @@ const eventHelp =
   "/help — show this help\n\n" +
   "Times use India Standard Time (IST).";
 
+// prettier-ignore
 async function sendEventTelegramMessage(
   token: string,
   chatId: string,
@@ -37,6 +41,7 @@ async function sendEventTelegramMessage(
   }
 }
 
+// prettier-ignore
 function parseIstDateTime(value: string): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(value.trim());
   if (!match) return null;
@@ -55,6 +60,7 @@ function parseIstDateTime(value: string): string | null {
   ).toISOString();
 }
 
+// prettier-ignore
 function formatIst(value: string): string {
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -63,6 +69,7 @@ function formatIst(value: string): string {
   }).format(new Date(value));
 }
 
+// prettier-ignore
 export async function handleEventReminderMessage(
   env: EventReminderEnvironment,
   chatId: string,
@@ -184,6 +191,7 @@ export async function handleEventReminderMessage(
   return false;
 }
 
+// prettier-ignore
 export async function processDueEventReminders(
   env: EventReminderEnvironment,
   limit = 50,

@@ -1,10 +1,17 @@
 # Event-X
 
 <p align="center">
-  <img width="250" height="250" alt="Event-X" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
+  <img
+    width="250"
+    height="250"
+    alt="Event-X"
+    src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c"
+  />
 </p>
 
-<p align="center"><strong>Build workflows. Connect tools. Automate the work.</strong></p>
+<p align="center">
+  <strong>Build workflows. Connect tools. Automate the work.</strong>
+</p>
 
 Event-X is an open-source, cloud-native automation platform for building, running, and monitoring reliable workflows. It combines a workflow workspace, AI-assisted planning foundations, a native plugin system, approvals, and durable execution on Cloudflare.
 

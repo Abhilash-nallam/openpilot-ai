@@ -1,55 +1,43 @@
-# Dashboard
+# Event-X Dashboard
 
-The web dashboard is served by the API Worker from `apps/dashboard/public`.
-TypeScript source lives in `apps/dashboard/src`; GitHub Actions compiles the
-source into the asset directory before the Wrangler dry-run build. No separate
-frontend service or new third-party dependencies are required.
+The Event-X dashboard is served by the API Worker from apps/dashboard/public. TypeScript source lives in apps/dashboard/src; GitHub Actions compiles it before the Wrangler build. The dashboard does not require a separate frontend hosting service.
 
 ## Authentication and tenant scope
 
-The dashboard calls the same-origin API using browser-managed cookies with
-`credentials: "same-origin"`. It never reads or persists the HttpOnly session
-cookie. Mutating requests copy the non-HttpOnly CSRF cookie into
-`X-CSRF-Token`; tenant-scoped requests send `X-Tenant-ID` for the currently
-selected workspace. Workspace selection and API key secrets are held in page
-memory; only the non-sensitive theme preference is stored in local storage.
+The dashboard calls the same-origin API using browser-managed cookies with same-origin credentials. It never reads or persists the HttpOnly session cookie. Mutating requests copy the non-HttpOnly CSRF cookie into X-CSRF-Token; tenant-scoped requests send X-Tenant-ID for the selected workspace. Workspace selection and one-time API key secrets are held in page memory.
 
-Startup resolves the session before showing the dashboard or sign-in form.
-Requests time out after eight seconds; transient GET failures are retried once,
-while failed writes are reported without replaying them. Unauthenticated
-sessions open the sign-in form, authenticated 401 responses return to sign-in,
-and connection/bootstrap failures remain visible with a retry action.
+Startup resolves the session before showing the dashboard or sign-in form. Requests time out after eight seconds; transient GET failures are retried once, while failed writes are not replayed. Unauthenticated sessions open sign-in, and connection/bootstrap failures remain visible with a retry action.
 
-## Available screens
+## Current screens
 
 - Registration, login, logout, and email verification token submission.
-- Overview counts from workflow lists and recent run histories, with provider
-  usage explicitly unavailable because it is not persisted by the API.
-- Sequential workflow definition builder with step IDs, plugin/action IDs,
-  JSON inputs, and optional conditions referencing earlier outputs.
-- Workflow list/search, execution histories and details, cancellation, and
-  approval decisions.
+- Overview counts and recent workflow run histories.
+- Sequential workflow definition builder with step IDs, plugin/action IDs, JSON inputs, and optional conditions referencing earlier outputs.
+- Workflow list/search, execution histories and details, cancellation, and approval decisions.
+- Event triggers, integrations, and AI provider navigation areas.
 - Workspace switching/creation and invitation creation.
-- API key listing, creation with explicit scopes, and revocation. A new secret
-  is displayed once in page memory and is never written to browser storage.
+- API key listing, creation with explicit scopes, and revocation. A new secret is displayed once in page memory and is never written to browser storage.
 - Account verification/session status, theme, and responsive navigation.
 
-## Backend limitations intentionally surfaced
+## Event-X v2 upgrade direction
 
-The existing API does not provide a trigger schema, provider-configuration
-routes, provider usage, plugin discovery, workflow update/delete/enable
-controls, workspace member/invitation listing, or account-profile changes.
-The API's current plugin registry is empty. Definitions may be saved, but
-execution is disabled in the UI until backend actions are registered. Approval
-behavior is configured by each action's backend policy; the UI cannot invent
-it. These unavailable functions are not represented as working features.
+1. Workflow studio: visual node-based authoring, branching, reusable steps, validation feedback, and workflow templates.
+2. Run observability: live status refresh, step timeline, structured input/output inspection with secret redaction, retry visibility, and actionable error details.
+3. Integration catalog: discover registered plugins and actions, explain required permissions, configure credentials securely, and test connections.
+4. AI workspace: provider selection, model capabilities, budget/usage visibility, and human review of AI-generated workflow plans.
+5. Workspace administration: member and invitation management, role visibility, audit history, and safer API-key lifecycle controls.
+
+These are upgrade targets, not claims that every screen is already implemented.
+
+## Security and reliability requirements
+
+- Keep tenant identifiers and authorization decisions on the server as the source of truth.
+- Never expose provider credentials or integration secrets in browser storage, logs, or workflow run output.
+- Redact sensitive values in run inspection and audit events.
+- Treat AI-generated plans as untrusted proposals; validate them against registered plugin schemas and permissions before execution.
+- Require explicit approval gates for sensitive actions.
+- Keep retry and idempotency behavior visible. Queue delivery is at-least-once, not exactly-once.
 
 ## GitHub-hosted checks
 
-The CI workflow runs Prettier, dashboard TypeScript checking, focused dashboard
-API/definition tests, existing backend tests and migration checks, and the
-Wrangler dry-run build. The Preview workflow builds the dashboard modules,
-checks that the Worker serves them as JavaScript assets, then runs browser
-coverage against the isolated preview Worker. Existing dependency audit and
-security workflows remain enabled. Production deployment remains manually
-authorized as documented in [DEPLOYMENT.md](../DEPLOYMENT.md).
+CI runs formatting, dashboard and backend type checks, tests, migration validation, and a Wrangler dry-run build. Preview workflows validate the dashboard and isolated preview Worker. Production deployment remains manually authorized as documented in DEPLOYMENT.md.

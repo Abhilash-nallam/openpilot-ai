@@ -23,6 +23,7 @@ You can also create a reminder in one message:
 Useful commands:
 
 - `/events` — list upcoming reminders.
+- `/edit ID | New title | YYYY-MM-DD HH:mm` — edit and reschedule an event.
 - `/done ID` — mark an event complete.
 - `/cancel ID` — cancel a reminder.
 - `/cancel` — stop the current reminder-creation flow.

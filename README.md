@@ -1,86 +1,83 @@
 # Event-X
 
 <p align="center">
-  <img width="250" height="250" alt="Neon Event-X Calendar Icon" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
+  <img width="250" height="250" alt="Event-X" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
 </p>
 
-Event-X is a simple Telegram event reminder bot built on the OpenPilot AI Cloudflare foundation.
+<p align="center"><strong>Build workflows. Connect tools. Automate the work.</strong></p>
 
-The underlying OpenPilot AI foundation includes deterministic AI planning,
-validated native plugins, a D1-backed durable workflow engine, Queue/outbox
-execution, authentication, workspaces,
-invitations, API keys, audit events, and Cloudflare Workers deployment
-scaffolding. The authenticated web dashboard is served as Worker static assets
-and consumes the existing session, workspace, workflow, approval, and API-key
-endpoints.
+Event-X is an open-source, cloud-native automation platform for building, running, and monitoring reliable workflows. It combines a workflow workspace, AI-assisted planning foundations, a native plugin system, approvals, and durable execution on Cloudflare.
 
-## Requirements
+The repository currently contains a platform foundation: tenant-aware authentication and workspaces, workflow definitions, native action registration, D1-backed durable runs, Queue/outbox processing, scheduled and webhook triggers, Telegram event reminders, API keys, and a browser dashboard.
 
-- Node.js 22 or newer
-- pnpm 10.12.1
-- (Optional) Cloudflare account and Wrangler authentication for remote deploys
+## Product direction
 
-## Validation
+Event-X is the platform. Event reminders are one built-in application and example integration—not the identity of the whole product.
 
-GitHub Actions validates formatting, dashboard and backend types, dashboard
-unit tests, backend unit/integration tests, migrations, Worker and dashboard
-asset builds, dependencies, and CodeQL/secrets scanning on pushes and pull
-requests. `GET /health` checks Worker liveness without external services.
-`GET /ready` also checks D1 and returns `503` until a working `DB` binding is
-configured. The development server uses Wrangler's local D1 emulator.
+## Platform capabilities
 
-The M6 dashboard provides registration, login/logout, email verification,
-workspace switching, overview, sequential workflow creation, run history and
-details, approval decisions, API-key management, and account status. It uses
-same-origin Secure HttpOnly session cookies and the backend CSRF cookie/header
-mechanism. The dashboard does not store session tokens.
+- Workflow engine: sequential workflows, conditional steps, cancellation, retries, approval pauses, run history, and tenant-scoped idempotency.
+- Native plugin SDK: validated action inputs and outputs, permission checks, approval policies, and an integration registry.
+- Durable cloud execution: Cloudflare Workers, D1, Queues, an outbox, lease recovery, and scheduled processing.
+- AI foundations: deterministic planning plus adapters for Gemini, Cloudflare Workers AI, and OpenAI-compatible providers.
+- Workspace security: authenticated sessions, workspace isolation, role and API-key scopes, CSRF protection, and audit events.
+- Dashboard: workflow authoring, execution history, approvals, integrations, triggers, workspace management, and API-key management.
+- Event-X reminders: Telegram-based event reminder functionality.
 
-The current API does not expose provider configuration, plugin discovery,
-workflow update/delete/enable controls, global run analytics, member or
-invitation listing, or profile update endpoints. The API's plugin registry is
-empty, so workflow definitions can be saved but cannot currently execute plugin
-actions. The interface labels these limits and does not fabricate provider
-usage or available integrations. See [the dashboard guide](docs/dashboard.md)
-and [the API guide](docs/api.md).
+## Architecture
 
-The AI engine is available as `@openpilot/ai-engine` and can create plans from
-simple commands without credentials. For other requests it accepts configured
-providers from `@openpilot/llm-providers`; it does not persist keys, call tools,
-or execute plans. Treat returned plans as proposals, not completed actions.
-The provider package includes a Gemini adapter, a Cloudflare Workers AI
-adapter, and an OpenAI-compatible adapter usable with Groq, Cerebras, Ollama,
-or a BYOK endpoint. Provider credentials are passed to adapter constructors
-and are not stored by this milestone. Token usage is returned with a plan but
-is not persisted or quota-enforced yet.
+| Layer | Current implementation |
+|---|---|
+| Dashboard | TypeScript, browser-native UI, Worker static assets |
+| API | Hono on Cloudflare Workers |
+| Persistence | Cloudflare D1 and versioned SQL migrations |
+| Execution | Cloudflare Queues, D1 outbox, scheduled recovery |
+| AI | @openpilot/ai-engine and @openpilot/llm-providers |
+| Plugins | @openpilot/plugin-sdk and native API action registry |
+| Automation | @openpilot/automation-engine |
+| CI and previews | GitHub Actions |
 
-The `@openpilot/plugin-sdk` and `@openpilot/automation-engine` packages provide
-native action registration, input/output validation, permission checks,
-conditional sequential workflows, tenant-scoped idempotency, cancellation, and
-approval pauses. The automation package now includes a D1-backed execution
-service and Queue consumer with a D1 outbox, lease recovery, retry tracking,
-approval resumption, cancellation, and execution events. The older in-memory
-executor remains available for compatibility and tests. Authenticated,
-tenant-scoped workflow endpoints are available for creating, reading,
-executing, cancelling, and approving workflow runs; clients need the
-appropriate user role or API-key scope. See [the API guide](docs/api.md).
+The @openpilot/* package names are legacy internal package identifiers. The product and user-facing experience are named Event-X.
 
-Queue-backed handlers use at-least-once delivery. Stable idempotency keys are
-passed to plugin actions, but external side effects are only deduplicated if
-the integration honors those keys; exactly-once external execution cannot be
-guaranteed across Worker restarts.
+## Quick start
 
-Queue and Cron bindings are declared in `wrangler.jsonc`. Feature branch
-validation does not deploy or migrate production. Dashboard static assets are
-compiled from TypeScript during the GitHub Actions build; the production
-deployment workflow remains manual and restricted to `main`.
+Requirements: Node.js 22.5 or newer, pnpm 10.12.1, and optionally a Cloudflare account with Wrangler authentication for remote deployment.
 
-## Deployment and operations
+    pnpm install
+    pnpm check-types
+    pnpm test
+    pnpm test-dashboard
+    pnpm validate:migrations
+    pnpm build
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). The production deployment workflow is
-explicitly manual and restricted to `main`; it requires protected environment
-approval and Cloudflare GitHub secrets. Production migrations and deployment
-remain disabled until the authorized operator runs that workflow.
+For local Worker development and Cloudflare setup, follow DEPLOYMENT.md. Do not run production migrations or deployment from a feature branch.
+
+## Current status and honest limitations
+
+Event-X has a substantial execution and security foundation, but it is not yet a complete no-code automation marketplace.
+
+- Native actions are registered in the API, including utility and Telegram actions. Integrations still need careful credential handling, documentation, and end-to-end coverage before being advertised as production-ready.
+- AI provider adapters exist, but tenant-safe provider settings, encrypted credential storage, usage accounting, and quota enforcement still need to be delivered.
+- The dashboard supports core workflow and operations screens. Advanced visual branching, reusable templates, richer run inspection, and complete plugin configuration are planned upgrade work.
+- Queue delivery is at-least-once. Idempotency is propagated to actions, but external side effects can only be deduplicated when the destination integration honors the idempotency key.
+- Free Cloudflare and model-provider tiers have usage limits and can change. Event-X aims for zero mandatory cost for development and small deployments, not unlimited free production usage.
+
+See docs/dashboard.md, docs/api.md, and docs/event-x-v2-roadmap.md.
+
+## Security principles
+
+- Enforce tenant scope on every workspace-owned resource.
+- Validate plugin inputs and outputs at the action boundary.
+- Keep secrets out of source control, browser storage, logs, and workflow definitions.
+- Require explicit authorization for sensitive actions.
+- Use isolated preview deployments and automated checks before production changes.
+
+Report security issues privately to the repository maintainers rather than opening a public issue with exploit details.
+
+## Deployment safety
+
+GitHub Actions validates code, types, tests, migrations, and Worker builds. Feature branches and preview deployments must not change production. Production deployment remains manually authorized and restricted by the existing deployment workflow. See DEPLOYMENT.md.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See LICENSE.

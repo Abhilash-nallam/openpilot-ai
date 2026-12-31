@@ -33,16 +33,16 @@ Event-X is the platform. Event reminders are one built-in application and exampl
 
 ## Architecture
 
-| Layer | Current implementation |
-|---|---|
-| Dashboard | TypeScript, browser-native UI, Worker static assets |
-| API | Hono on Cloudflare Workers |
-| Persistence | Cloudflare D1 and versioned SQL migrations |
-| Execution | Cloudflare Queues, D1 outbox, scheduled recovery |
-| AI | @openpilot/ai-engine and @openpilot/llm-providers |
-| Plugins | @openpilot/plugin-sdk and native API action registry |
-| Automation | @openpilot/automation-engine |
-| CI and previews | GitHub Actions |
+| Layer      | Current implementation                       |
+| ---------- | -------------------------------------------- |
+| Dashboard  | TypeScript, browser-native UI, Worker assets |
+| API        | Hono on Cloudflare Workers                   |
+| Persistence | Cloudflare D1 and versioned SQL migrations   |
+| Execution  | Cloudflare Queues, D1 outbox, scheduled recovery |
+| AI         | `@openpilot/ai-engine` and `@openpilot/llm-providers` |
+| Plugins    | `@openpilot/plugin-sdk` and native API action registry |
+| Automation | `@openpilot/automation-engine`               |
+| CI and previews | GitHub Actions                          |
 
 The @openpilot/* package names are legacy internal package identifiers. The product and user-facing experience are named Event-X.
 

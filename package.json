@@ -4,7 +4,9 @@
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.12.1",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "build": "pnpm build-dashboard && pnpm --filter @openpilot/api build",
     "build-dashboard": "pnpm exec tsc -p apps/dashboard/tsconfig.json --noEmit false",

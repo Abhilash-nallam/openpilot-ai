@@ -27,6 +27,7 @@ const eventHelp = [
   "",
   "Commands:",
   "/events — list upcoming reminders",
+  "/edit ID | New title | YYYY-MM-DD HH:mm — edit an event",
   "/done ID — mark an event complete",
   "/cancel ID — cancel a reminder",
   "/cancel — stop creating a reminder",
@@ -167,6 +168,40 @@ export async function handleEventReminderMessage(
       token,
       chatId,
       `📅 Your upcoming Event-X reminders\n\n${lines.join("\n\n")}`,
+    );
+    return true;
+  }
+
+  if (command === "/edit") {
+    const details = text.slice(firstWord.length).split("|").map((part) => part.trim());
+    const [id, title, when] = details;
+    const scheduledAt = parseIstDateTime(when ?? "");
+    if (
+      !id ||
+      !/^[a-f0-9-]{4,40}$/i.test(id) ||
+      !title ||
+      title.length > 180 ||
+      !scheduledAt ||
+      scheduledAt <= new Date().toISOString()
+    ) {
+      await sendEventTelegramMessage(
+        token,
+        chatId,
+        "Use this format:\\n/edit EVENT_ID | New event title | YYYY-MM-DD HH:mm\\n\\nFind the event ID with /events. The new time must be in the future (IST).",
+      );
+      return true;
+    }
+    const result = await env.DB.prepare(
+      "UPDATE event_x_events SET title = ?, scheduled_at = ?, status = 'scheduled', notified_at = NULL, updated_at = ? WHERE id = ? AND chat_id = ? AND status IN ('scheduled', 'sent')",
+    )
+      .bind(title, scheduledAt, new Date().toISOString(), id, chatId)
+      .run();
+    await sendEventTelegramMessage(
+      token,
+      chatId,
+      result.meta.changes
+        ? `✏️ Reminder updated!\\n\\n📌 ${title}\\n🗓 ${formatIst(scheduledAt)} IST\\n🆔 ${id}`
+        : "I couldn't find an editable event with that ID. Check /events.",
     );
     return true;
   }

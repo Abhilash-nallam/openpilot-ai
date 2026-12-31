@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - feature/core-foundation
-    paths:
-      - .github/workflows/format-once.yml
 
 permissions:
   contents: write

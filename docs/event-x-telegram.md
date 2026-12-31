@@ -31,16 +31,16 @@ You can also create an event in one message:
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `/start` or `/help` | Show help and examples |
-| `/remind` | Start the guided reminder flow |
-| `/remind Title | YYYY-MM-DD HH:mm` | Create a reminder directly |
-| `/events` | List up to 20 upcoming reminders |
+| Command                                     | What it does                                    |
+| ------------------------------------------- | ----------------------------------------------- |
+| `/start` or `/help`                         | Show help and examples                          |
+| `/remind`                                   | Start the guided reminder flow                  |
+| `/remind Title                              | YYYY-MM-DD HH:mm`                               | Create a reminder directly |
+| `/events`                                   | List up to 20 upcoming reminders                |
 | `/edit ID \| New title \| YYYY-MM-DD HH:mm` | Change the title and reschedule an active event |
-| `/done ID` | Mark an event complete |
-| `/cancel ID` | Cancel an event |
-| `/cancel` | Cancel the current reminder-creation flow |
+| `/done ID`                                  | Mark an event complete                          |
+| `/cancel ID`                                | Cancel an event                                 |
+| `/cancel`                                   | Cancel the current reminder-creation flow       |
 
 Each event has an ID shown when it is created and in `/events`. To edit an active event, use `/edit EVENT_ID | New title | 2027-01-06 11:00`.
 

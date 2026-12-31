@@ -192,7 +192,10 @@ export async function handleTelegramUpdate(
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // Event-X reminders use D1 and Telegram directly; the workflow Queue is optional.
   if (!env.DB || !env.TELEGRAM_BOT_TOKEN)
-    return { status: 503, body: { error: "event_reminder_bindings_unavailable" } };
+    return {
+      status: 503,
+      body: { error: "event_reminder_bindings_unavailable" },
+    };
 
   const suppliedSecret =
     request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";

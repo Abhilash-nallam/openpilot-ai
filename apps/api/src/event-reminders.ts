@@ -68,9 +68,7 @@ async function sendEventTelegramMessage(
 /** Parse a local India date/time and return its UTC ISO timestamp. */
 export function parseIstDateTime(value: string): string | null {
   const input = value.trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})$/.exec(
-    input,
-  );
+  const iso = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})$/.exec(input);
   const local =
     /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(
       input,
@@ -120,9 +118,10 @@ async function createEventReminder(
   scheduledAt: string,
 ): Promise<string> {
   const id = crypto.randomUUID().slice(0, 8);
-  await env.DB!.prepare(
-    "INSERT INTO event_x_events (id, chat_id, title, scheduled_at, status, created_at) VALUES (?, ?, ?, ?, 'scheduled', ?)",
-  )
+  await env
+    .DB!.prepare(
+      "INSERT INTO event_x_events (id, chat_id, title, scheduled_at, status, created_at) VALUES (?, ?, ?, ?, 'scheduled', ?)",
+    )
     .bind(id, chatId, title, scheduledAt, new Date().toISOString())
     .run();
   return id;

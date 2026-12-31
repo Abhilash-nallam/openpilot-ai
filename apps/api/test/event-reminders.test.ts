@@ -25,9 +25,12 @@ describe("Event-X IST date parsing", () => {
     ["05-01-2027 12:00 AM", "2027-01-04T18:30:00.000Z"],
     ["05-01-2027 12:00 PM", "2027-01-05T06:30:00.000Z"],
     [" 2027-01-05 00:00 ", "2027-01-04T18:30:00.000Z"],
-  ])("handles midnight/noon and surrounding whitespace: %s", (value, expected) => {
-    expect(parseIstDateTime(value)).toBe(expected);
-  });
+  ])(
+    "handles midnight/noon and surrounding whitespace: %s",
+    (value, expected) => {
+      expect(parseIstDateTime(value)).toBe(expected);
+    },
+  );
 
   it.each([
     "2027-02-29 10:00",

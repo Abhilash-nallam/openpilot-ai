@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseIstDateTime } from "../src/event-reminders";
+import { handleTelegramUpdate } from "../src/triggers";
 
 describe("Event-X IST date parsing", () => {
   it("converts ISO-style local time to UTC", () => {
@@ -28,5 +29,51 @@ describe("Event-X IST date parsing", () => {
     "not a date",
   ])("rejects invalid date/time: %s", (value) => {
     expect(parseIstDateTime(value)).toBeNull();
+  });
+});
+
+describe("Event-X Telegram webhook", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("handles Event-X commands without requiring the workflow Queue", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await handleTelegramUpdate(
+      {
+        DB: {} as D1Database,
+        TELEGRAM_BOT_TOKEN: "test-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret",
+      },
+      new Request("https://example.test/events/telegram", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret",
+        },
+        body: JSON.stringify({
+          update_id: 123,
+          message: {
+            text: "/start",
+            chat: { id: 456 },
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      ok: true,
+      eventX: true,
+      updateId: 123,
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });

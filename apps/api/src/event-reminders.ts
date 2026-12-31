@@ -187,7 +187,7 @@ export async function handleEventReminderMessage(
       await sendEventTelegramMessage(
         token,
         chatId,
-        "Use this format:\\n/edit EVENT_ID | New event title | YYYY-MM-DD HH:mm\\n\\nFind the event ID with /events. The new time must be in the future (IST).",
+        "Use this format:\n/edit EVENT_ID | New event title | YYYY-MM-DD HH:mm\n\nFind the event ID with /events. The new time must be in the future (IST).",
       );
       return true;
     }
@@ -200,7 +200,7 @@ export async function handleEventReminderMessage(
       token,
       chatId,
       result.meta.changes
-        ? `✏️ Reminder updated!\\n\\n📌 ${title}\\n🗓 ${formatIst(scheduledAt)} IST\\n🆔 ${id}`
+        ? `✏️ Reminder updated!\n\n📌 ${title}\n🗓 ${formatIst(scheduledAt)} IST\n🆔 ${id}`
         : "I couldn't find an editable event with that ID. Check /events.",
     );
     return true;

@@ -266,6 +266,9 @@ export async function handleEventReminderMessage(
         return true;
       }
       const id = await createEventReminder(env, chatId, title, scheduledAt);
+      await env.DB.prepare("DELETE FROM event_x_drafts WHERE chat_id = ?")
+        .bind(chatId)
+        .run();
       await sendEventTelegramMessage(
         token,
         chatId,

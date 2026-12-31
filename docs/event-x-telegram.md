@@ -37,11 +37,12 @@ You can also create an event in one message:
 | `/remind` | Start the guided reminder flow |
 | `/remind Title | YYYY-MM-DD HH:mm` | Create a reminder directly |
 | `/events` | List up to 20 upcoming reminders |
+| `/edit ID | New title | YYYY-MM-DD HH:mm` | Change the title and reschedule an active event |
 | `/done ID` | Mark an event complete |
 | `/cancel ID` | Cancel an event |
 | `/cancel` | Cancel the current reminder-creation flow |
 
-Each event has an ID shown when it is created and in `/events`.
+Each event has an ID shown when it is created and in `/events`. To edit an active event, use `/edit EVENT_ID | New title | 2027-01-06 11:00`.
 
 ## Supported date/time formats
 
@@ -63,4 +64,4 @@ The Telegram webhook needs the D1 binding, bot token, and webhook secret. Event 
 
 ## Current scope
 
-This release supports one-time reminders, listing, completion, cancellation, and the guided Telegram creation flow. Recurring reminders, custom per-user time zones, editing an existing event, and dashboard event management are planned follow-up features.
+This release supports one-time reminders, listing, editing/rescheduling, completion, cancellation, and the guided Telegram creation flow. Recurring reminders, custom per-user time zones, and dashboard event management are planned follow-up features.

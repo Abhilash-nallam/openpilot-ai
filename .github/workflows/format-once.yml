@@ -1,0 +1,37 @@
+name: Format Event-X files
+
+on:
+  push:
+    branches:
+      - feature/core-foundation
+    paths:
+      - .github/workflows/format-once.yml
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/core-foundation
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prettier --write apps/api/src/event-reminders.ts apps/api/src/triggers.ts docs/event-x-telegram.md
+      - name: Commit formatted files
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps/api/src/event-reminders.ts apps/api/src/triggers.ts docs/event-x-telegram.md
+            git commit -m "style: format Event-X reminder files"
+            git push origin HEAD:feature/core-foundation
+          fi

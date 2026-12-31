@@ -37,7 +37,7 @@ You can also create an event in one message:
 | `/remind` | Start the guided reminder flow |
 | `/remind Title | YYYY-MM-DD HH:mm` | Create a reminder directly |
 | `/events` | List up to 20 upcoming reminders |
-| `/edit ID \\| New title \\| YYYY-MM-DD HH:mm` | Change the title and reschedule an active event |
+| `/edit ID \| New title \| YYYY-MM-DD HH:mm` | Change the title and reschedule an active event |
 | `/done ID` | Mark an event complete |
 | `/cancel ID` | Cancel an event |
 | `/cancel` | Cancel the current reminder-creation flow |

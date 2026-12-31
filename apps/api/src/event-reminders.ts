@@ -173,7 +173,10 @@ export async function handleEventReminderMessage(
   }
 
   if (command === "/edit") {
-    const details = text.slice(firstWord.length).split("|").map((part) => part.trim());
+    const details = text
+      .slice(firstWord.length)
+      .split("|")
+      .map((part) => part.trim());
     const [id, title, when] = details;
     const scheduledAt = parseIstDateTime(when ?? "");
     if (

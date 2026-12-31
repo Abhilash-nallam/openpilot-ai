@@ -186,13 +186,14 @@ export interface TelegramTriggerEnvironment extends TriggerEnvironment {
   readonly TELEGRAM_TRIGGER_ID?: string;
 }
 
-// prettier-ignore
 export async function handleTelegramUpdate(
   env: TelegramTriggerEnvironment,
   request: Request,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  if (!env.DB || !env.WORKFLOW_QUEUE)
-    return { status: 503, body: { error: "workflow_bindings_unavailable" } };
+  // Event-X reminders use D1 and Telegram directly; the workflow Queue is optional.
+  if (!env.DB || !env.TELEGRAM_BOT_TOKEN)
+    return { status: 503, body: { error: "event_reminder_bindings_unavailable" } };
+
   const suppliedSecret =
     request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
   if (
@@ -205,6 +206,7 @@ export async function handleTelegramUpdate(
   const contentLength = Number(request.headers.get("Content-Length") ?? "0");
   if (contentLength > 64 * 1024)
     return { status: 413, body: { error: "payload_too_large" } };
+
   let update: unknown;
   try {
     update = await request.json();
@@ -213,6 +215,7 @@ export async function handleTelegramUpdate(
   }
   if (!update || typeof update !== "object" || Array.isArray(update))
     return { status: 400, body: { error: "invalid_update" } };
+
   const body = update as Record<string, unknown>;
   const message =
     body.message &&
@@ -226,12 +229,6 @@ export async function handleTelegramUpdate(
     typeof message.chat === "object" &&
     !Array.isArray(message.chat)
       ? (message.chat as Record<string, unknown>)
-      : null;
-  const sender =
-    message?.from &&
-    typeof message.from === "object" &&
-    !Array.isArray(message.from)
-      ? (message.from as Record<string, unknown>)
       : null;
   const updateId = body.update_id;
   if (
@@ -247,13 +244,13 @@ export async function handleTelegramUpdate(
       status: 200,
       body: { ok: true, ignored: true, reason: "message_too_long" },
     };
+
   const chatId = String(chat.id);
   if (await handleEventReminderMessage(env, chatId, text)) {
     return { status: 200, body: { ok: true, eventX: true, updateId } };
   }
   await handleEventReminderMessage(env, chatId, "/help");
   return { status: 200, body: { ok: true, eventX: true, updateId } };
-
 }
 
 export async function processDueScheduledTriggers(

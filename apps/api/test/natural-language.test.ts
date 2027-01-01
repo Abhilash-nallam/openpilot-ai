@@ -19,7 +19,10 @@ describe("Event-X natural-language event parser", () => {
 
   it("understands tomorrow with a 12-hour time", () => {
     expect(
-      parseNaturalLanguageEvent("Create an event submit assignment tomorrow at 9am", now),
+      parseNaturalLanguageEvent(
+        "Create an event submit assignment tomorrow at 9am",
+        now,
+      ),
     ).toEqual({
       kind: "parsed",
       title: "submit assignment",
@@ -29,7 +32,10 @@ describe("Event-X natural-language event parser", () => {
 
   it("understands a reminder request with a 24-hour time", () => {
     expect(
-      parseNaturalLanguageEvent("Remind me to attend lab today at 18:45", now),
+      parseNaturalLanguageEvent(
+        "Remind me to attend lab today at 18:45",
+        now,
+      ),
     ).toEqual({
       kind: "parsed",
       title: "attend lab",
@@ -39,7 +45,10 @@ describe("Event-X natural-language event parser", () => {
 
   it("asks for a missing time instead of guessing", () => {
     expect(
-      parseNaturalLanguageEvent("Create an event project review tomorrow", now),
+      parseNaturalLanguageEvent(
+        "Create an event project review tomorrow",
+        now,
+      ),
     ).toEqual({
       kind: "needs_details",
       title: "project review",
@@ -49,7 +58,10 @@ describe("Event-X natural-language event parser", () => {
 
   it("asks for a missing date instead of guessing", () => {
     expect(
-      parseNaturalLanguageEvent("Remind me to call the college at 7pm", now),
+      parseNaturalLanguageEvent(
+        "Remind me to call the college at 7pm",
+        now,
+      ),
     ).toEqual({
       kind: "needs_details",
       title: "call the college",
@@ -59,7 +71,10 @@ describe("Event-X natural-language event parser", () => {
 
   it("rejects a time that has already passed today", () => {
     expect(
-      parseNaturalLanguageEvent("Create event morning walk today at 9am", now),
+      parseNaturalLanguageEvent(
+        "Create event morning walk today at 9am",
+        now,
+      ),
     ).toEqual({
       kind: "invalid_time",
       title: "morning walk",
@@ -67,7 +82,12 @@ describe("Event-X natural-language event parser", () => {
   });
 
   it("does not treat ordinary conversation as an event request", () => {
-    expect(parseNaturalLanguageEvent("I have an examination today at 9pm", now)).toEqual({
+    expect(
+      parseNaturalLanguageEvent(
+        "I have an examination today at 9pm",
+        now,
+      ),
+    ).toEqual({
       kind: "not_event",
     });
   });

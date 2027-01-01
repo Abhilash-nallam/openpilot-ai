@@ -1,3 +1,5 @@
+import { parseNaturalLanguageEvent } from "./natural-language";
+
 interface EventReminderEnvironment {
   readonly DB?: D1Database;
   readonly TELEGRAM_BOT_TOKEN?: string;
@@ -339,6 +341,44 @@ export async function handleEventReminderMessage(
       token,
       chatId,
       `✅ Reminder scheduled!\n\n📌 ${title}\n🗓 ${formatIst(scheduledAt)} IST\n🆔 ${id}\n\nI'll notify you on Telegram.`,
+    );
+    return true;
+  }
+
+  const naturalEvent = parseNaturalLanguageEvent(text);
+  if (naturalEvent.kind === "parsed") {
+    const id = await createEventReminder(
+      env,
+      chatId,
+      naturalEvent.title,
+      naturalEvent.scheduledAt,
+    );
+    await sendEventTelegramMessage(
+      token,
+      chatId,
+      `✅ Event-X understood your message and created the reminder!\\n\\n📌 ${naturalEvent.title}\\n🗓 ${formatIst(naturalEvent.scheduledAt)} IST\\n🆔 ${id}\\n\\nI'll remind you on Telegram at the scheduled time.`,
+    );
+    return true;
+  }
+  if (naturalEvent.kind === "needs_details") {
+    const prompt =
+      naturalEvent.missing === "date"
+        ? "I understood the event, but what date should I use? Try: today, tomorrow, or Friday."
+        : naturalEvent.missing === "time"
+          ? "I understood the event, but what time should I use? Try: 9pm or 21:00."
+          : "I can create that reminder. Please include both a date and time, for example: Create an event Examination today at 9pm.";
+    await sendEventTelegramMessage(
+      token,
+      chatId,
+      `📝 Event detected: ${naturalEvent.title}\\n\\n${prompt}`,
+    );
+    return true;
+  }
+  if (naturalEvent.kind === "invalid_time") {
+    await sendEventTelegramMessage(
+      token,
+      chatId,
+      `I understood the event "${naturalEvent.title}", but that date/time is invalid or already past. Please send a future time in IST, such as "tomorrow at 9pm".`,
     );
     return true;
   }

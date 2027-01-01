@@ -1,7 +1,12 @@
 # Event-X
 
 <p align="center">
-  <img width="220" height="220" alt="Event-X calendar icon" src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c" />
+  <img
+    width="220"
+    height="220"
+    alt="Event-X calendar icon"
+    src="https://github.com/user-attachments/assets/7c427939-aa1c-4212-96e8-f3f358ed7b1c"
+  />
 </p>
 
 <h3 align="center">Add an event. Get reminded on Telegram.</h3>

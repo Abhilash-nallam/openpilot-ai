@@ -11,7 +11,11 @@ export type NaturalEventParseResult =
 const intentPattern =
   /^(?:(?:please\s+)?(?:create|add|schedule|set\s+up|make)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:event|reminder|task)\b|(?:please\s+)?remind\s+me\s+(?:to\s+)?|(?:please\s+)?(?:i\s+need\s+to\s+)?remember\s+to\s+)/i;
 
-function istDateParts(now: Date): { year: number; month: number; day: number } {
+function istDateParts(now: Date): {
+  year: number;
+  month: number;
+  day: number;
+} {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",

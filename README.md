@@ -40,16 +40,16 @@ You can also create an event in one message:
 
 ### Commands
 
-| Command | What it does |
-| --- | --- |
-| `/start` | Start Event-X |
-| `/help` | Show available commands |
-| `/remind` | Create a reminder |
-| `/events` | View your upcoming reminders |
-| `/edit ID \| New title \| YYYY-MM-DD HH:mm` | Update an event and its schedule |
-| `/done ID` | Mark an event as completed |
-| `/cancel ID` | Cancel a saved reminder |
-| `/cancel` | Stop the current reminder-creation flow |
+| Command                                       | What it does                         |
+| --------------------------------------------- | ------------------------------------ |
+| `/start`                                      | Start Event-X                        |
+| `/help`                                       | Show available commands              |
+| `/remind`                                     | Create a reminder                    |
+| `/events`                                     | View your upcoming reminders         |
+| `/edit ID \\| New title \\| YYYY-MM-DD HH:mm` | Update an event and its schedule     |
+| `/done ID`                                    | Mark an event as completed           |
+| `/cancel ID`                                  | Cancel a saved reminder              |
+| `/cancel`                                     | Stop the current reminder-creation flow |
 
 **Date and time:** The current reminder flow uses India Standard Time (IST, UTC+05:30). Supported examples and command details are in the [Event-X Telegram guide](docs/event-x-telegram.md).
 

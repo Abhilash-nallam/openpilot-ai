@@ -1,5 +1,3 @@
-import { parseIstDateTime } from "./event-reminders";
-
 export type NaturalEventParseResult =
   | { kind: "not_event" }
   | { kind: "needs_details"; title: string; missing: "date" | "time" | "date_and_time" }
@@ -127,7 +125,14 @@ export function parseNaturalLanguageEvent(
   if (!hasTime) return { kind: "needs_details", title, missing: "time" };
 
   const localDateTime = `${dateString(targetDate)} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-  const scheduledAt = parseIstDateTime(localDateTime);
+  const [datePart, timePart] = localDateTime.split(" ");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [localHour, localMinute] = timePart.split(":").map(Number);
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) {
+    return { kind: "invalid_time", title };
+  }
+  const scheduledAt = new Date(Date.UTC(year, month - 1, day, localHour, localMinute) - 330 * 60_000).toISOString();
   if (!scheduledAt) return { kind: "invalid_time", title };
   if (scheduledAt <= now.toISOString()) return { kind: "invalid_time", title };
   return { kind: "parsed", title, scheduledAt };

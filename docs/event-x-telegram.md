@@ -23,6 +23,16 @@ You: 05-01-2027 4:30 PM
 Event-X: Reminder scheduled!
 ```
 
+You can also write a request in normal language. Event-X recognises common event/reminder phrases, relative dates, weekdays, and 12-hour or 24-hour times. For example:
+
+```text
+Create a event examination at today 9pm
+Remind me to submit assignment tomorrow at 10am
+Schedule project review next Friday at 3:30pm
+```
+
+Event-X extracts the event title and schedule, stores the reminder, and confirms the interpreted date/time in IST. If the date or time is missing, it asks you for the missing detail rather than guessing. Messages that are ambiguous or invalid are not saved.
+
 You can also create an event in one message:
 
 ```text

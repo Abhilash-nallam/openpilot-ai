@@ -51,7 +51,7 @@ You can also create an event in one message:
 | `/help`                                       | Show available commands              |
 | `/remind`                                     | Create a reminder                    |
 | `/events`                                     | View your upcoming reminders         |
-| `/edit ID \| New title \| YYYY-MM-DD HH:mm` | Update an event and its schedule     |
+| `/edit ID \\| New title \\| YYYY-MM-DD HH:mm` | Update an event and its schedule     |
 | `/done ID`                                    | Mark an event as completed           |
 | `/cancel ID`                                  | Cancel a saved reminder              |
 | `/cancel`                                     | Stop the current reminder-creation flow |

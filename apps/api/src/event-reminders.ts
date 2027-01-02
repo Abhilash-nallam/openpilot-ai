@@ -360,7 +360,7 @@ export async function handleEventReminderMessage(
     await sendEventTelegramMessage(
       token,
       chatId,
-      `✅ Event-X understood your message and created the reminder!\\n\\n📌 ${naturalEvent.title}\\n🗓 ${formatIst(naturalEvent.scheduledAt)} IST\\n🆔 ${id}\\n\\nI'll remind you on Telegram at the scheduled time.`,
+      `✅ Event-X understood your message and created the reminder!\n\n📌 ${naturalEvent.title}\n🗓 ${formatIst(naturalEvent.scheduledAt)} IST\n🆔 ${id}\n\nI'll remind you on Telegram at the scheduled time.`,
     );
     return true;
   }
@@ -374,7 +374,7 @@ export async function handleEventReminderMessage(
     await sendEventTelegramMessage(
       token,
       chatId,
-      `📝 Event detected: ${naturalEvent.title}\\n\\n${prompt}`,
+      `📝 Event detected: ${naturalEvent.title}\n\n${prompt}`,
     );
     return true;
   }
